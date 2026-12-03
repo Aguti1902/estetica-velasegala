@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --color-ink: #1c1917;
+  --color-muted: #78716c;
+  --color-line: rgba(28, 25, 23, 0.09);
+  --color-sand: #f0eeeb;
+  --color-cream: #f7f4f0;
+  --color-gold: #c9a882;
+  --color-gold-dark: #8a6d4b;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--color-sand); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+
+@utility input {
+  @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-gold-dark focus:ring-2 focus:ring-gold/30;
+}
+@utility label {
+  @apply mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-ink text-white hover:bg-stone-700;
+}
+@utility btn-ghost {
+  @apply btn border border-stone-300 bg-white text-ink hover:bg-cream;
+}
+@utility btn-danger {
+  @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+}
+@utility card {
+  @apply rounded-2xl border border-line bg-white shadow-[0_4px_20px_rgba(28,25,23,0.05)];
+}

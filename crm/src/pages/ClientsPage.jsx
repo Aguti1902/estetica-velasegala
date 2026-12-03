@@ -1,0 +1,103 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { saveClient, searchClients } from '../lib/data'
+import { friendlyError } from '../lib/errors'
+import { SOURCES, fmtDate, normalizePhone } from '../lib/format'
+import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/ui'
+
+export default function ClientsPage() {
+  const [q, setQ] = useState('')
+  const [archived, setArchived] = useState(false)
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  const [creating, setCreating] = useState(false)
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      try { setRows(await searchClients(q, { limit: 200, archived })); setError('') } catch (e) { setError(friendlyError(e)) }
+    }, 200)
+    return () => clearTimeout(t)
+  }, [q, archived])
+
+  return (
+    <div>
+      <PageHeader
+        title="Clientas"
+        subtitle="Busca por nombre, teléfono o email"
+        actions={<button className="btn-primary" onClick={() => setCreating(true)}>+ Nueva clienta</button>}
+      />
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <input className="input max-w-md" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <label className="inline-flex items-center gap-2 text-sm text-muted">
+          <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Ver archivadas
+        </label>
+      </div>
+      <ErrorBox error={error} />
+      {!rows ? <Spinner /> : rows.length === 0 ? (
+        <Empty title={q ? 'No hay clientas con esa búsqueda' : 'Todavía no hay clientas'} />
+      ) : (
+        <div className="card overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-cream text-left text-xs tracking-wide text-muted uppercase">
+              <tr><th className="px-4 py-3">Nombre</th><th className="px-4 py-3">Teléfono</th><th className="hidden px-4 py-3 md:table-cell">Email</th><th className="hidden px-4 py-3 md:table-cell">Origen</th><th className="hidden px-4 py-3 lg:table-cell">Alta</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.id} className="border-t border-line hover:bg-cream/60">
+                  <td className="px-4 py-3"><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link></td>
+                  <td className="px-4 py-3">{c.phone || '—'}</td>
+                  <td className="hidden px-4 py-3 md:table-cell">{c.email || '—'}</td>
+                  <td className="hidden px-4 py-3 md:table-cell">{SOURCES[c.source]}</td>
+                  <td className="hidden px-4 py-3 lg:table-cell">{fmtDate(c.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {creating && <NewClientModal onClose={() => setCreating(false)} />}
+    </div>
+  )
+}
+
+function NewClientModal({ onClose }) {
+  const nav = useNavigate()
+  const [form, setForm] = useState({ full_name: '', phone: '', email: '', source: 'recepcion', privacy: false })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+
+  async function save(e) {
+    e.preventDefault()
+    const phone = normalizePhone(form.phone)
+    if (form.phone && !phone) return setError('El teléfono no parece correcto.')
+    setBusy(true); setError('')
+    try {
+      const c = await saveClient({
+        full_name: form.full_name.trim(),
+        phone,
+        email: form.email.trim() || null,
+        source: form.source,
+        privacy_accepted_at: form.privacy ? new Date().toISOString() : null,
+      })
+      nav(`/clientas/${c.id}`)
+    } catch (err) { setError(friendlyError(err)); setBusy(false) }
+  }
+
+  return (
+    <Modal title="Nueva clienta" onClose={onClose} footer={<><button className="btn-ghost" onClick={onClose}>Cancelar</button><button form="new-client" className="btn-primary" disabled={busy}>Crear</button></>}>
+      <form id="new-client" onSubmit={save} className="grid gap-4">
+        <Field label="Nombre y apellidos"><input className="input" required value={form.full_name} onChange={set('full_name')} autoFocus /></Field>
+        <Field label="Teléfono (WhatsApp)"><input className="input" inputMode="tel" value={form.phone} onChange={set('phone')} /></Field>
+        <Field label="Email"><input className="input" type="email" value={form.email} onChange={set('email')} /></Field>
+        <Field label="Cómo nos ha conocido">
+          <select className="input" value={form.source} onChange={set('source')}>
+            {Object.entries(SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </Field>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={form.privacy} onChange={set('privacy')} /> Ha aceptado la política de privacidad</label>
+        <ErrorBox error={error} />
+      </form>
+    </Modal>
+  )
+}
