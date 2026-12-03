@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Field, Modal, StatusBadge, ErrorBox } from './ui'
 import ClientPicker from './ClientPicker'
 import { useSettings } from '../lib/settings'
+import { useAuth } from '../lib/auth'
 import { saveAppointment, setAppointmentStatus } from '../lib/data'
 import { callApi } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
@@ -12,8 +13,9 @@ import { SOURCES, STATUSES, addMinutes, fmtDateTime, joinDateTime, toDateKey, to
  * Crear o editar una cita.
  * - initial: cita existente (con client y service) o { starts_at, room_id } para una nueva
  */
-export default function AppointmentModal({ initial, onClose, onSaved }) {
+export default function AppointmentModal({ initial, onClose, onSaved, onCharge, onRecord }) {
   const s = useSettings()
+  const { canSeeHealth } = useAuth()
   const isNew = !initial?.id
 
   const [client, setClient] = useState(initial?.client || null)
@@ -119,6 +121,8 @@ export default function AppointmentModal({ initial, onClose, onSaved }) {
     <>
       {!isNew && initial.status !== 'cancelled' && !cancelling && (
         <div className="mr-auto flex flex-wrap gap-2">
+          {onCharge && <button type="button" className="btn-primary" disabled={busy} onClick={() => onCharge(initial)}>Cobrar</button>}
+          {onRecord && canSeeHealth && <button type="button" className="btn-ghost" disabled={busy} onClick={() => onRecord(initial)}>Ficha de la visita</button>}
           {initial.status !== 'completed' && <button type="button" className="btn-ghost" disabled={busy} onClick={() => changeStatus('completed')}>Realizada</button>}
           {initial.status !== 'no_show' && <button type="button" className="btn-ghost" disabled={busy} onClick={() => changeStatus('no_show')}>No vino</button>}
           <button type="button" className="btn-danger" disabled={busy} onClick={() => setCancelling(true)}>Cancelar cita</button>

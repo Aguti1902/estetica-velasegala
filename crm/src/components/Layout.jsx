@@ -5,8 +5,14 @@ import { ROLES } from '../lib/format'
 import { ErrorBox, Spinner } from './ui'
 
 const NAV = [
+  { to: '/inicio', label: 'Inicio', icon: '⌂' },
   { to: '/agenda', label: 'Agenda', icon: '◷' },
   { to: '/clientas', label: 'Clientas', icon: '♀' },
+  { to: '/caja', label: 'Caja', icon: '€' },
+  { to: '/mensajes', label: 'WhatsApp', icon: '✆' },
+  { to: '/comisiones', label: 'Comisiones', icon: '%', roles: ['admin', 'profesional'] },
+  { to: '/inventario', label: 'Inventario', icon: '▦' },
+  { to: '/informes', label: 'Informes', icon: '▤', admin: true },
   { to: '/ajustes', label: 'Ajustes', icon: '⚙', admin: true },
   { to: '/actividad', label: 'Actividad', icon: '☰', admin: true },
 ]
@@ -19,7 +25,7 @@ export default function Layout({ children }) {
     <div className="flex min-h-full flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col gap-6 border-b border-line bg-white/80 p-5 backdrop-blur md:sticky md:top-0 md:h-screen md:w-60 md:border-r md:border-b-0">
         <div>
-          <p className="font-display text-xl font-semibold leading-tight">Vela-Segalà</p>
+          <p className="font-display text-xl font-semibold leading-tight">{settings.brand?.name || 'Vela-Segalà'}</p>
           <p className="text-xs tracking-wide text-muted uppercase">Estética · CRM</p>
         </div>
 
@@ -35,7 +41,7 @@ export default function Layout({ children }) {
         )}
 
         <nav className="flex gap-1 overflow-x-auto md:flex-col">
-          {NAV.filter((n) => !n.admin || isAdmin).map((n) => (
+          {NAV.filter((n) => (!n.admin || isAdmin) && (!n.roles || n.roles.includes(staff.role))).map((n) => (
             <NavLink
               key={n.to}
               to={n.to}

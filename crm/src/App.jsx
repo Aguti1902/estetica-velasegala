@@ -11,6 +11,12 @@ import ClientsPage from './pages/ClientsPage'
 import ClientDetailPage from './pages/ClientDetailPage'
 import SettingsPage from './pages/SettingsPage'
 import ActivityPage from './pages/ActivityPage'
+import InicioPage from './pages/InicioPage'
+import CajaPage from './pages/CajaPage'
+import ComisionesPage from './pages/ComisionesPage'
+import InventarioPage from './pages/InventarioPage'
+import MensajesPage from './pages/MensajesPage'
+import InformesPage from './pages/InformesPage'
 
 export default function App() {
   if (!supabaseConfigured) {
@@ -51,13 +57,19 @@ function Gate() {
     <SettingsProvider>
       <Layout>
         <Routes>
-          <Route path="/" element={<Navigate to="/agenda" replace />} />
+          <Route path="/" element={<Navigate to="/inicio" replace />} />
+          <Route path="/inicio" element={<InicioPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
+          <Route path="/caja" element={<CajaPage />} />
+          <Route path="/mensajes" element={<MensajesPage />} />
+          <Route path="/comisiones" element={<ComisionesPage />} />
+          <Route path="/inventario" element={<InventarioPage />} />
+          <Route path="/informes" element={<InformesPage />} />
           <Route path="/clientas" element={<ClientsPage />} />
           <Route path="/clientas/:id" element={<ClientDetailPage />} />
           <Route path="/ajustes" element={<SettingsPage />} />
           <Route path="/actividad" element={<ActivityPage />} />
-          <Route path="*" element={<Navigate to="/agenda" replace />} />
+          <Route path="*" element={<Navigate to="/inicio" replace />} />
         </Routes>
       </Layout>
     </SettingsProvider>

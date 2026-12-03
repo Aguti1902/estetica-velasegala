@@ -11,6 +11,10 @@ export const SOURCES = {
   booksy: 'Booksy', instagram: 'Instagram', presencial: 'Presencial', google: 'Google', otro: 'Otro',
 }
 
+export const METHODS = {
+  tarjeta: 'Tarjeta', efectivo: 'Efectivo', bizum: 'Bizum', transferencia: 'Transferencia', tarjeta_regalo: 'Tarjeta regalo', otro: 'Otro',
+}
+
 export const ROLES = { admin: 'Administración', recepcion: 'Recepción', profesional: 'Profesional' }
 
 const tf = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' })

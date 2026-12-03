@@ -8,25 +8,28 @@ App aparte de la web (esteticasegala.com), pensada para el equipo de la estétic
   - **Solo administración** cambia los ajustes, borra registros y ve el registro de actividad.
 - **Sin solapes:** la base de datos impide reservar a la vez la misma cabina, la misma máquina o la misma profesional, y respeta los bloqueos de agenda.
 
-## Qué hay hecho (Fase 1)
+## Qué hay hecho
 
-| Parte | Estado |
+| Módulo | Qué incluye |
 |---|---|
-| Login individual, invitaciones por email, recuperar contraseña | ✅ |
-| Agenda diaria por cabina, con horario del centro, bloqueos y cambios en directo | ✅ |
-| Citas: crear, mover, cancelar con motivo, «realizada», «no vino» | ✅ |
-| Clientas: buscador, ficha, historial, gasto, consentimiento de privacidad y avisos | ✅ |
-| Datos de salud y contraindicaciones (solo admin y profesionales) | ✅ |
-| Registro de actividad (quién tocó qué y cuándo) | ✅ |
-| Ajustes: centros y horarios, cabinas, máquinas, tratamientos y equipo | ✅ |
-| WhatsApp: confirmación al reservar, recordatorio automático y botones Confirmo / Cambiar / Cancelar | ✅ (falta conectar la cuenta de Meta) |
+| **Inicio** | Citas de hoy, mañana sin confirmar, cobrado hoy y en el mes, cumpleaños, inactivas, bonos que caducan, stock bajo y lista de espera |
+| **Agenda** | Vista diaria por cabina, horario del centro, bloqueos, cambios en directo y sin solapes de cabina, máquina ni profesional. Desde cada cita: cobrar, rellenar la ficha de la visita, marcar «realizada» o «no vino» y cancelar |
+| **Clientas** | Buscador, categorías propias (Oro, Plata…), ficha con pestañas (resumen, expediente y fotos, salud, bonos, pagos, WhatsApp), privacidad y consentimientos de avisos y promociones |
+| **Expediente** | Ficha de cada visita: zona, parámetros de la máquina, productos, evolución e indicaciones. Fotos de antes y después en un almacén privado |
+| **Bonos** | Tipos de bono (sesiones, precio, caducidad), venta con cobro, consumo de sesiones desde la cita, deshacer y cancelar |
+| **Caja** | Cobros por tarjeta, efectivo, Bizum, transferencia o tarjeta regalo, devoluciones, venta de productos, cierre diario con descuadre y exportación. Un día cerrado ya no se puede tocar |
+| **Comisiones** | Porcentaje por tratamiento o por profesional, cálculo automático al marcar la cita como realizada, pendientes, liquidaciones y exportación. Cada profesional ve solo las suyas |
+| **Inventario** | Productos de cabina y de venta, entradas, ventas, ajustes, alertas de stock bajo y descuento automático de lo que gasta cada tratamiento |
+| **WhatsApp** | Confirmación y recordatorio automáticos con botones. Centro de recordatorios del día: indicaciones antes y después, seguimiento, cumpleaños y reactivación. Bandeja de conversaciones con respuesta, campañas por categoría (solo con consentimiento) y plantillas editables |
+| **Informes** | Ingresos, ocupación de cabinas, citas por canal, formas de pago, «no vino», cancelaciones, clientas nuevas, tratamientos, profesionales y exportación a Excel |
+| **Seguridad** | Usuario individual, permisos por rol en la base de datos y registro de actividad. Los datos clínicos solo los ven administración y profesionales |
 
-**Siguientes fases:** Booksy, reserva desde la web, IA en WhatsApp, ficha de tratamientos con fotos, bonos y presupuestos, consentimientos con firma, facturación (Verifactu), informes y traspaso de datos desde Gesden y desde el panel actual.
+**Siguientes fases:** presupuestos, consentimientos con firma, facturación (Verifactu), Booksy, reserva desde la web, IA en WhatsApp y traspaso de datos desde Gesden y desde el panel actual.
 
 ## Puesta en marcha
 
 1. **Supabase** (proyecto nuevo, región `eu-central-1`):
-   - Ejecuta en orden `supabase/migrations/0001_base.sql` y `0002_realtime.sql`.
+   - Ejecuta en orden las migraciones de `supabase/migrations/`, de la `0001` a la `0004`.
    - En *Authentication → URL Configuration*, pon la URL del CRM como *Site URL* y añade `https://<url-del-crm>/**` a las *Redirect URLs*.
    - Desactiva *Allow new users to sign up*: solo se entra por invitación.
 2. **Primera administradora:** invítala desde *Authentication → Users → Invite* y, después, ejecuta:

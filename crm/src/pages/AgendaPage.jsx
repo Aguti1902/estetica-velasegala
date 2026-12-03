@@ -7,6 +7,8 @@ import { addMinutes, dayHours, fmtDayLong, fmtTime, minutesToKey, startOfDay, to
 import { supabase } from '../lib/supabase'
 import AppointmentModal from '../components/AppointmentModal'
 import BlockModal from '../components/BlockModal'
+import PaymentModal from '../components/PaymentModal'
+import RecordModal from '../components/RecordModal'
 import { Empty, ErrorBox, PageHeader, StatusBadge } from '../components/ui'
 
 const PX_PER_MIN = 1.3
@@ -23,6 +25,8 @@ export default function AgendaPage() {
   const [notice, setNotice] = useState('')
   const [editing, setEditing] = useState(null)
   const [blocking, setBlocking] = useState(null)
+  const [charging, setCharging] = useState(null)
+  const [recording, setRecording] = useState(null)
   const [showCancelled, setShowCancelled] = useState(false)
   const [now, setNow] = useState(() => new Date())
 
@@ -232,7 +236,17 @@ export default function AgendaPage() {
         </div>
       </div>
 
-      {editing && <AppointmentModal initial={editing} onClose={() => setEditing(null)} onSaved={onSaved} />}
+      {editing && (
+        <AppointmentModal
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onSaved={onSaved}
+          onCharge={(a) => { setEditing(null); setCharging(a) }}
+          onRecord={(a) => { setEditing(null); setRecording(a) }}
+        />
+      )}
+      {charging && <PaymentModal appointment={charging} onClose={() => setCharging(null)} onDone={() => { setCharging(null); reload() }} />}
+      {recording && <RecordModal appointment={recording} onClose={() => setRecording(null)} onSaved={() => setRecording(null)} />}
       {blocking && <BlockModal initial={blocking} onClose={() => setBlocking(null)} onSaved={() => { setBlocking(null); reload() }} />}
     </div>
   )

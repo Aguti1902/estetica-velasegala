@@ -4,8 +4,12 @@ import { saveClient, searchClients } from '../lib/data'
 import { friendlyError } from '../lib/errors'
 import { SOURCES, fmtDate, normalizePhone } from '../lib/format'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/ui'
+import CategoryBadge from '../components/CategoryBadge'
+import { useSettings } from '../lib/settings'
 
 export default function ClientsPage() {
+  const s = useSettings()
+  const [categoryId, setCategoryId] = useState('')
   const [q, setQ] = useState('')
   const [archived, setArchived] = useState(false)
   const [rows, setRows] = useState(null)
@@ -28,6 +32,12 @@ export default function ClientsPage() {
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <input className="input max-w-md" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        {s.categories.length > 0 && (
+          <select className="input w-auto" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <option value="">Todas las categorías</option>
+            {s.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        )}
         <label className="inline-flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Ver archivadas
         </label>
@@ -39,16 +49,16 @@ export default function ClientsPage() {
         <div className="card overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-cream text-left text-xs tracking-wide text-muted uppercase">
-              <tr><th className="px-4 py-3">Nombre</th><th className="px-4 py-3">Teléfono</th><th className="hidden px-4 py-3 md:table-cell">Email</th><th className="hidden px-4 py-3 md:table-cell">Origen</th><th className="hidden px-4 py-3 lg:table-cell">Alta</th></tr>
+              <tr><th className="px-4 py-3">Nombre</th><th className="px-4 py-3">Teléfono</th><th className="hidden px-4 py-3 md:table-cell">Email</th><th className="hidden px-4 py-3 md:table-cell">Origen</th><th className="hidden px-4 py-3 lg:table-cell">Última visita</th></tr>
             </thead>
             <tbody>
-              {rows.map((c) => (
+              {rows.filter((c) => !categoryId || c.category_id === categoryId).map((c) => (
                 <tr key={c.id} className="border-t border-line hover:bg-cream/60">
-                  <td className="px-4 py-3"><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link></td>
+                  <td className="px-4 py-3"><span className="flex flex-wrap items-center gap-2"><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link><CategoryBadge small category={s.categoriesById[c.category_id]} /></span></td>
                   <td className="px-4 py-3">{c.phone || '—'}</td>
                   <td className="hidden px-4 py-3 md:table-cell">{c.email || '—'}</td>
                   <td className="hidden px-4 py-3 md:table-cell">{SOURCES[c.source]}</td>
-                  <td className="hidden px-4 py-3 lg:table-cell">{fmtDate(c.created_at)}</td>
+                  <td className="hidden px-4 py-3 lg:table-cell">{c.last_visit_at ? fmtDate(c.last_visit_at) : '—'}</td>
                 </tr>
               ))}
             </tbody>

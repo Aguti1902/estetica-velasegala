@@ -51,6 +51,11 @@ export function SettingsProvider({ children }) {
       staffById: byId(data?.staff),
       roomsById: byId(data?.rooms),
       machinesById: byId(data?.machines),
+      categoriesById: byId(data?.categories),
+      productsById: byId(data?.products),
+      templatesByKey: Object.fromEntries((data?.templates || []).map((t) => [t.key, t])),
+      crmSettings: { inactive_days: 90, followup_days: 2, ...(data?.appSettings?.crm || {}) },
+      brand: { name: 'Estética Vela-Segalà', color: '#c9a882', ...(data?.appSettings?.brand || {}) },
     }
   }, [data, error, reload, centerId])
 
