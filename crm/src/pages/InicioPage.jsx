@@ -69,12 +69,12 @@ export default function InicioPage() {
     <div>
       <div className="relative mb-7 overflow-hidden rounded-[18px] bg-night px-6 py-7 text-white md:px-8">
         <div className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-accent/40 blur-3xl" />
-        <div className="pointer-events-none absolute right-40 -bottom-24 h-48 w-48 rounded-full bg-rose/30 blur-3xl" />
+        <div className="pointer-events-none absolute right-40 -bottom-24 h-48 w-48 rounded-full bg-sand/30 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-sm text-night-text first-letter:uppercase">{new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' }).format(now)}, {s.center.name}</p>
             <h1 className="mt-1 text-[30px] leading-tight font-semibold">{hello}, {first}</h1>
-            <p className="mt-2 text-[15px] text-[#c8cbe0]">
+            <p className="mt-2 text-[15px] text-[#d4ccc2]">
               Hoy hay <b className="text-white">{active.length} citas</b>{next.length ? ` y quedan ${next.length}` : ''}. Mañana, {data.tomorrowCount}.
             </p>
           </div>
@@ -144,7 +144,7 @@ export default function InicioPage() {
   )
 }
 
-const TONES = { rose: 'bg-[#fdebf2] text-[#d0457c]', amber: 'bg-amber-50 text-amber-600', accent: 'bg-accent-soft text-accent', slate: 'bg-subtle text-muted', sky: 'bg-sky-50 text-sky-600' }
+const TONES = { rose: 'bg-[#f6ede2] text-[#a77a45]', amber: 'bg-amber-50 text-amber-600', accent: 'bg-accent-soft text-accent', slate: 'bg-subtle text-muted', sky: 'bg-sky-50 text-sky-600' }
 
 function Panel({ icon: Icon, tone, title, items, empty, to, count }) {
   return (

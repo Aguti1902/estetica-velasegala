@@ -2,27 +2,27 @@
 
 /* ─────────────────────────────────────────────
    Vela-Segalà CRM · sistema visual
-   Lienzo gris frío, superficies blancas con borde (sin sombras de tarjeta),
-   menú lateral nocturno y un único acento: iris.
+   Colores de Clíniques Segalà: negro del logo, arena (#c9a882) de la web
+   y un bronce oscuro para los botones, que se lee bien sobre blanco.
    ───────────────────────────────────────────── */
 @theme {
   --font-sans: "Geist", "Inter", system-ui, sans-serif;
   --font-display: "Geist", "Inter", system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
 
-  --color-canvas: #f3f4f7;
+  --color-canvas: #f5f3f0;
   --color-surface: #ffffff;
-  --color-subtle: #f1f2f6;
-  --color-ink: #161922;
-  --color-muted: #686e7d;
-  --color-line: #e3e5eb;
-  --color-accent: #6a52f5;
-  --color-accent-soft: #efecff;
-  --color-rose: #ec6a9c;
-  --color-night: #11131b;
-  --color-night-2: #1a1d28;
-  --color-night-line: #262a37;
-  --color-night-text: #9aa0b2;
+  --color-subtle: #f1ede8;
+  --color-ink: #1b1a18;
+  --color-muted: #736c64;
+  --color-line: #e7e1d9;
+  --color-accent: #8b6a48;
+  --color-accent-soft: #f4ece2;
+  --color-sand: #c9a882;
+  --color-night: #161514;
+  --color-night-2: #211f1d;
+  --color-night-line: #322f2b;
+  --color-night-text: #aaa39a;
 
   --radius-card: 14px;
   --radius-control: 9px;
@@ -44,7 +44,7 @@ h1, h2, h3, .font-display { letter-spacing: -0.02em; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 @utility input {
-  @apply w-full rounded-[9px] border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-muted/70 hover:border-[#cfd2da] focus:border-accent focus:ring-4 focus:ring-accent/12;
+  @apply w-full rounded-[9px] border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-muted/70 hover:border-[#d6cec4] focus:border-accent focus:ring-4 focus:ring-accent/12;
 }
 @utility label {
   @apply mb-1.5 block text-[13px] font-medium text-ink/80;
@@ -53,10 +53,10 @@ h1, h2, h3, .font-display { letter-spacing: -0.02em; }
   @apply inline-flex h-9 items-center justify-center gap-2 rounded-[9px] px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(60,40,180,0.35)] hover:bg-[#5a42e8];
+  @apply btn bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(90,60,30,0.35)] hover:bg-[#765a3c];
 }
 @utility btn-ghost {
-  @apply btn border border-line bg-white text-ink hover:border-[#cfd2da] hover:bg-subtle;
+  @apply btn border border-line bg-white text-ink hover:border-[#d6cec4] hover:bg-subtle;
 }
 @utility btn-danger {
   @apply btn border border-red-200 bg-white text-red-600 hover:bg-red-50;

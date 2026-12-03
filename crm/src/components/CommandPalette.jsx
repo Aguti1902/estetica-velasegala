@@ -51,7 +51,7 @@ export default function CommandPalette({ onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-[#0b0d14]/40 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-[#0f0e0d]/40 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={onClose}>
       <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-white shadow-2xl shadow-black/20" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Buscar">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search size={18} className="text-muted" />

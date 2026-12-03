@@ -155,7 +155,7 @@ export default function AgendaPage() {
         {notice && <Notice tone="warn" onClose={() => setNotice('')}>{notice}</Notice>}
         {isClosedDay && <Notice>Según el horario, el centro está cerrado este día. Puedes crear citas igualmente.</Notice>}
         <label className="inline-flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" className="accent-[#6a52f5]" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> Ver canceladas
+          <input type="checkbox" className="accent-[#8b6a48]" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> Ver canceladas
         </label>
       </div>
 
@@ -186,7 +186,7 @@ export default function AgendaPage() {
                     return (
                       <div
                         key={i}
-                        className={`pointer-events-none absolute inset-x-0 border-t ${i % 2 === 0 ? 'border-line' : 'border-dashed border-stone-100'} ${isOpenAt(m) ? '' : 'bg-[repeating-linear-gradient(135deg,#f6f7f9_0,#f6f7f9_5px,#eef0f4_5px,#eef0f4_10px)]'}`}
+                        className={`pointer-events-none absolute inset-x-0 border-t ${i % 2 === 0 ? 'border-line' : 'border-dashed border-stone-100'} ${isOpenAt(m) ? '' : 'bg-[repeating-linear-gradient(135deg,#f7f5f2_0,#f7f5f2_5px,#f1ede8_5px,#f1ede8_10px)]'}`}
                         style={{ top: i * 30 * PX_PER_MIN, height: 30 * PX_PER_MIN }}
                       />
                     )
@@ -197,7 +197,7 @@ export default function AgendaPage() {
                       key={b.id}
                       type="button"
                       onClick={() => setBlocking(b)}
-                      className="absolute inset-x-1 flex items-start gap-1.5 overflow-hidden rounded-lg border border-[#d9dce4] bg-[#eef0f4] p-2 text-left text-xs font-medium text-muted"
+                      className="absolute inset-x-1 flex items-start gap-1.5 overflow-hidden rounded-lg border border-[#e2dbd2] bg-[#f1ede8] p-2 text-left text-xs font-medium text-muted"
                       style={{ top: Math.max(0, top(b.starts_at)), height: Math.max(18, Math.min(height, top(b.ends_at)) - Math.max(0, top(b.starts_at))) }}
                     >
                       <Lock size={12} className="mt-0.5 shrink-0" />{b.reason || blockLabel(b)}
@@ -220,8 +220,8 @@ export default function AgendaPage() {
                           height: h,
                           left: `calc(${a.lane * w}% + 4px)`,
                           width: `calc(${w}% - 8px)`,
-                          borderLeftColor: svc?.color || '#6a52f5',
-                          background: `color-mix(in srgb, ${svc?.color || '#6a52f5'} 12%, white)`,
+                          borderLeftColor: svc?.color || '#8b6a48',
+                          background: `color-mix(in srgb, ${svc?.color || '#8b6a48'} 12%, white)`,
                         }}
                         title={`${a.client?.full_name} · ${svc?.name || ''}`}
                       >

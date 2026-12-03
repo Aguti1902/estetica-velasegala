@@ -234,7 +234,7 @@ function ServiceModal({ row, onClose }) {
   const { busy, error, setError, save } = useSave('services', onClose)
   const [form, setForm] = useState({
     name: row?.name || '', category: row?.category || 'Facial', duration_min: row?.duration_min || 60,
-    price: row?.price ?? '', machine_id: row?.machine_id || '', color: row?.color || '#6a52f5',
+    price: row?.price ?? '', machine_id: row?.machine_id || '', color: row?.color || '#8b6a48',
     booksy_service_id: row?.booksy_service_id || '', active: row?.active ?? true,
     pre_instructions: row?.pre_instructions || '', post_instructions: row?.post_instructions || '',
     commission_pct: row?.commission_pct ?? '',
@@ -299,7 +299,7 @@ function ServiceModal({ row, onClose }) {
 function StaffModal({ row, onClose }) {
   const s = useSettings()
   const { staff: me } = useAuth()
-  const [form, setForm] = useState({ full_name: row?.full_name || '', email: row?.email || '', role: row?.role || 'profesional', color: row?.color || '#6a52f5', active: row?.active ?? true, commission_pct: row?.commission_pct ?? 0 })
+  const [form, setForm] = useState({ full_name: row?.full_name || '', email: row?.email || '', role: row?.role || 'profesional', color: row?.color || '#8b6a48', active: row?.active ?? true, commission_pct: row?.commission_pct ?? 0 })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -367,7 +367,7 @@ function CategoriesTab({ onEdit }) {
 function CategoryModal({ row, onClose }) {
   const s = useSettings()
   const { busy, error, setError, save } = useSave('client_categories', onClose)
-  const [form, setForm] = useState({ name: row?.name || '', color: row?.color || '#6a52f5', description: row?.description || '', sort_order: row?.sort_order ?? s.categories.length })
+  const [form, setForm] = useState({ name: row?.name || '', color: row?.color || '#8b6a48', description: row?.description || '', sort_order: row?.sort_order ?? s.categories.length })
   async function remove() {
     if (!confirm('¿Borrar esta categoría? Las clientas que la tengan se quedarán sin categoría.')) return
     try { await deleteRow('client_categories', row.id); await s.reload(); onClose() } catch (e) { setError(friendlyError(e)) }

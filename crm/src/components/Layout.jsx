@@ -60,12 +60,12 @@ export default function Layout({ children }) {
 
   const sidebar = (
     <div className="flex h-full flex-col bg-night text-night-text">
-      <div className="flex items-center gap-3 px-5 pt-5 pb-4">
-        <BrandMark />
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold text-white">{settings.brand?.name || 'Vela-Segalà'}</p>
-          <p className="text-xs text-night-text">CRM de estética</p>
-        </div>
+      <div className="px-5 pt-6 pb-5">
+        <BrandMark height={27} />
+        <p className="mt-3 flex items-center gap-2 text-xs text-night-text">
+          <span className="h-1.5 w-1.5 rounded-full bg-sand shadow-[0_0_8px_rgba(201,168,130,0.8)]" />
+          CRM del equipo{settings.center ? ` · ${settings.center.name}` : ''}
+        </p>
       </div>
 
       {settings.activeCenters?.length > 1 && (
@@ -84,7 +84,7 @@ export default function Layout({ children }) {
 
       <button
         onClick={() => setPalette(true)}
-        className="mx-3 mb-3 flex items-center gap-2 rounded-[9px] border border-night-line bg-night-2 px-3 py-2 text-left text-sm text-night-text transition hover:border-[#363b4c] hover:text-white"
+        className="mx-3 mb-3 flex items-center gap-2 rounded-[9px] border border-night-line bg-night-2 px-3 py-2 text-left text-sm text-night-text transition hover:border-[#45413c] hover:text-white"
       >
         <Search size={15} />
         <span className="flex-1">Buscar…</span>
@@ -97,7 +97,7 @@ export default function Layout({ children }) {
           if (!items.length) return null
           return (
             <div key={g.label}>
-              <p className="mb-1.5 px-2.5 text-xs font-medium text-[#5d6377]">{g.label}</p>
+              <p className="mb-1.5 px-2.5 text-xs font-medium text-[#6f6860]">{g.label}</p>
               <div className="space-y-0.5">
                 {items.map((n) => (
                   <NavLink
@@ -111,8 +111,8 @@ export default function Layout({ children }) {
                   >
                     {({ isActive }) => (
                       <>
-                        {isActive && <span className="absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-accent shadow-[0_0_12px_2px_rgba(106,82,245,0.6)]" />}
-                        <n.icon size={17} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? 'text-[#a99bff]' : ''} />
+                        {isActive && <span className="absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-accent shadow-[0_0_12px_2px_rgba(201,168,130,0.55)]" />}
+                        <n.icon size={17} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? 'text-[#d9bf9c]' : ''} />
                         {n.label}
                       </>
                     )}
@@ -143,7 +143,7 @@ export default function Layout({ children }) {
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-night-line bg-night px-4 py-3 text-white md:hidden">
         <button onClick={() => setOpenFor(location.pathname)} aria-label="Abrir menú" className="rounded-lg p-1.5 hover:bg-white/10"><Menu size={20} /></button>
-        <span className="flex items-center gap-2 text-sm font-semibold"><BrandMark small />{settings.brand?.name || 'Vela-Segalà'}</span>
+        <BrandMark height={20} />
         <button onClick={() => setPalette(true)} aria-label="Buscar" className="rounded-lg p-1.5 hover:bg-white/10"><Search size={20} /></button>
       </header>
       {open && (

@@ -169,7 +169,7 @@ function HBars({ rows, format, max }) {
       {[...rows].sort((a, b) => b.value - a.value).map((r) => (
         <li key={r.label} className="grid grid-cols-[120px_1fr_auto] items-center gap-3 text-sm">
           <span className="truncate">{r.label}</span>
-          <span className="h-2 rounded-full bg-subtle"><span className="block h-2 rounded-full bg-gradient-to-r from-rose to-accent" style={{ width: `${Math.max(2, (Math.abs(r.value) / top) * 100)}%` }} /></span>
+          <span className="h-2 rounded-full bg-subtle"><span className="block h-2 rounded-full bg-gradient-to-r from-sand to-accent" style={{ width: `${Math.max(2, (Math.abs(r.value) / top) * 100)}%` }} /></span>
           <span className="text-right font-semibold">{format(r.value)}</span>
         </li>
       ))}
@@ -184,7 +184,7 @@ function DayBars({ data }) {
     <div className="flex h-48 items-end gap-1 overflow-x-auto pb-6">
       {data.map((d) => (
         <div key={d.day} className="group relative flex h-full min-w-4 flex-1 flex-col justify-end" title={`${fmtDate(d.day)}: ${fmtMoney(d.revenue)}`}>
-          <div className="rounded-t-[5px] bg-gradient-to-t from-accent to-[#9d8cff] opacity-85 transition group-hover:opacity-100" style={{ height: `${Math.max(2, (Number(d.revenue) / max) * 100)}%` }} />
+          <div className="rounded-t-[5px] bg-gradient-to-t from-accent to-[#c9a882] opacity-85 transition group-hover:opacity-100" style={{ height: `${Math.max(2, (Number(d.revenue) / max) * 100)}%` }} />
           <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-muted">{Number(d.day.slice(8))}</span>
         </div>
       ))}

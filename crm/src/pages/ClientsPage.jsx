@@ -56,7 +56,7 @@ export default function ClientsPage() {
             <tbody>
               {rows.filter((c) => !categoryId || c.category_id === categoryId).map((c) => (
                 <tr key={c.id} className="border-t border-line hover:bg-subtle/60">
-                  <td className="px-4 py-3"><span className="flex flex-wrap items-center gap-3"><Avatar name={c.full_name} color={s.categoriesById[c.category_id]?.color || '#9aa0b2'} size={30} /><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link><CategoryBadge small category={s.categoriesById[c.category_id]} /></span></td>
+                  <td className="px-4 py-3"><span className="flex flex-wrap items-center gap-3"><Avatar name={c.full_name} color={s.categoriesById[c.category_id]?.color || '#a9a299'} size={30} /><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link><CategoryBadge small category={s.categoriesById[c.category_id]} /></span></td>
                   <td className="px-4 py-3">{c.phone || '—'}</td>
                   <td className="hidden px-4 py-3 md:table-cell">{c.email || '—'}</td>
                   <td className="hidden px-4 py-3 md:table-cell">{SOURCES[c.source]}</td>

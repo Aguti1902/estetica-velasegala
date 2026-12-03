@@ -64,7 +64,7 @@ export default function ClientDetailPage() {
     <div>
       <Link to="/clientas" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"><ChevronLeft size={16} />Clientas</Link>
       <div className="card mb-5 flex flex-wrap items-center gap-5 p-5">
-        <Avatar name={client.full_name} color={category?.color || '#6a52f5'} size={60} />
+        <Avatar name={client.full_name} color={category?.color || '#8b6a48'} size={60} />
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-3 text-[24px] leading-tight font-semibold">{client.full_name}<CategoryBadge category={category} /></h1>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
@@ -389,7 +389,7 @@ function PackagesTab({ client, version, onChanged }) {
                 </div>
                 <div className="mt-3 flex gap-1">
                   {Array.from({ length: p.sessions_total }, (_, i) => (
-                    <span key={i} className={`h-1.5 flex-1 rounded-full ${i < p.sessions_used ? 'bg-gradient-to-r from-rose to-accent' : 'bg-subtle'}`} />
+                    <span key={i} className={`h-1.5 flex-1 rounded-full ${i < p.sessions_used ? 'bg-gradient-to-r from-sand to-accent' : 'bg-subtle'}`} />
                   ))}
                 </div>
                 {p.uses?.length > 0 && (

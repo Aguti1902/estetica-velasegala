@@ -9,7 +9,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide = false
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0b0d14]/45 p-4 pt-[6vh] backdrop-blur-[3px]" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0f0e0d]/45 p-4 pt-[6vh] backdrop-blur-[3px]" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -75,7 +75,7 @@ export function ErrorBox({ error }) {
 
 export function Notice({ tone = 'info', icon: Icon, children, onClose }) {
   const tones = {
-    info: 'border-accent/20 bg-accent-soft text-[#3d2db0]',
+    info: 'border-accent/20 bg-accent-soft text-[#5e4529]',
     warn: 'border-amber-200 bg-amber-50 text-amber-900',
     ok: 'border-emerald-200 bg-emerald-50 text-emerald-900',
   }
@@ -90,7 +90,7 @@ export function Notice({ tone = 'info', icon: Icon, children, onClose }) {
 
 export function Empty({ title, children, icon: Icon = Inbox, action }) {
   return (
-    <div className="flex flex-col items-center rounded-[14px] border border-dashed border-[#d6d9e1] bg-white/60 px-6 py-12 text-center">
+    <div className="flex flex-col items-center rounded-[14px] border border-dashed border-[#ddd5cb] bg-white/60 px-6 py-12 text-center">
       <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-subtle text-muted"><Icon size={20} /></span>
       <p className="font-medium">{title}</p>
       {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
@@ -135,7 +135,7 @@ export function Tabs({ tabs, value, onChange, className = '' }) {
 }
 
 const KPI_TONES = {
-  accent: 'bg-accent-soft text-accent', rose: 'bg-[#fdebf2] text-[#d0457c]', green: 'bg-emerald-50 text-emerald-600',
+  accent: 'bg-accent-soft text-accent', rose: 'bg-[#f6ede2] text-[#a77a45]', green: 'bg-emerald-50 text-emerald-600',
   amber: 'bg-amber-50 text-amber-600', sky: 'bg-sky-50 text-sky-600', slate: 'bg-subtle text-muted',
 }
 
@@ -151,10 +151,10 @@ export function Kpi({ label, value, hint, icon: Icon, tone = 'accent', link: Lin
       {hint && <p className="mt-2 text-xs text-muted">{hint}</p>}
     </>
   )
-  return LinkEl ? <LinkEl className="card block p-4 transition hover:border-[#cfd2da]">{body}</LinkEl> : <div className="card p-4">{body}</div>
+  return LinkEl ? <LinkEl className="card block p-4 transition hover:border-[#d6cec4]">{body}</LinkEl> : <div className="card p-4">{body}</div>
 }
 
-export function Avatar({ name = '', color = '#6a52f5', size = 36 }) {
+export function Avatar({ name = '', color = '#8b6a48', size = 36 }) {
   const ini = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
   return (
     <span
