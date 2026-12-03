@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { CalendarDays, ChevronLeft, ChevronRight, DoorOpen, Lock, Plus } from 'lucide-react'
 import { useSettings } from '../lib/settings'
 import { loadAppointments, loadBlocks } from '../lib/data'
 import { friendlyError } from '../lib/errors'
@@ -9,7 +11,7 @@ import AppointmentModal from '../components/AppointmentModal'
 import BlockModal from '../components/BlockModal'
 import PaymentModal from '../components/PaymentModal'
 import RecordModal from '../components/RecordModal'
-import { Empty, ErrorBox, PageHeader, StatusBadge } from '../components/ui'
+import { Empty, ErrorBox, Notice, PageHeader, StatusBadge } from '../components/ui'
 
 const PX_PER_MIN = 1.3
 const SNAP = 15
@@ -23,7 +25,8 @@ export default function AgendaPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [editing, setEditing] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const [editing, setEditing] = useState(() => (params.get('nueva') ? { starts_at: new Date(Math.ceil(Date.now() / 900000) * 900000).toISOString() } : null))
   const [blocking, setBlocking] = useState(null)
   const [charging, setCharging] = useState(null)
   const [recording, setRecording] = useState(null)
@@ -63,6 +66,10 @@ export default function AgendaPage() {
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [center, reload])
+
+  useEffect(() => {
+    if (params.get('nueva')) setParams({}, { replace: true })
+  }, [params, setParams])
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60000)
@@ -126,31 +133,29 @@ export default function AgendaPage() {
   return (
     <div>
       <PageHeader
+        icon={CalendarDays}
         title={fmtDayLong(day)}
-        subtitle={`${center.name} · ${counts.total} citas · ${counts.confirmed} confirmadas · ${counts.pending} pendientes`}
+        subtitle={`${center.name}: ${counts.total} citas, ${counts.confirmed} confirmadas y ${counts.pending} pendientes`}
         actions={
           <>
-            <button className="btn-ghost" onClick={() => shift(-1)} aria-label="Día anterior">‹</button>
-            <button className="btn-ghost" onClick={() => goTo(startOfDay(new Date()))}>Hoy</button>
-            <button className="btn-ghost" onClick={() => shift(1)} aria-label="Día siguiente">›</button>
-            <input type="date" className="input w-auto" value={toDateKey(day)} onChange={(e) => e.target.value && goTo(startOfDay(new Date(`${e.target.value}T12:00`)))} />
-            <button className="btn-ghost" onClick={() => setBlocking({ starts_at: addMinutes(day, (hours[0]?.[0] ?? 540)).toISOString() })}>Bloquear</button>
-            <button className="btn-primary" onClick={() => setEditing({ starts_at: addMinutes(day, Math.max(fromMin, 540)).toISOString() })}>+ Nueva cita</button>
+            <div className="flex items-center rounded-[9px] border border-line bg-white">
+              <button className="flex h-9 w-9 items-center justify-center rounded-l-[9px] text-muted hover:bg-subtle hover:text-ink" onClick={() => shift(-1)} aria-label="Día anterior"><ChevronLeft size={17} /></button>
+              <button className="h-9 border-x border-line px-3 text-sm font-medium hover:bg-subtle" onClick={() => goTo(startOfDay(new Date()))}>Hoy</button>
+              <button className="flex h-9 w-9 items-center justify-center rounded-r-[9px] text-muted hover:bg-subtle hover:text-ink" onClick={() => shift(1)} aria-label="Día siguiente"><ChevronRight size={17} /></button>
+            </div>
+            <input type="date" className="input h-9 w-auto py-0" value={toDateKey(day)} onChange={(e) => e.target.value && goTo(startOfDay(new Date(`${e.target.value}T12:00`)))} aria-label="Ir a un día" />
+            <button className="btn-ghost" onClick={() => setBlocking({ starts_at: addMinutes(day, (hours[0]?.[0] ?? 540)).toISOString() })}><Lock size={15} />Bloquear</button>
+            <button className="btn-primary" onClick={() => setEditing({ starts_at: addMinutes(day, Math.max(fromMin, 540)).toISOString() })}><Plus size={16} />Nueva cita</button>
           </>
         }
       />
 
       <div className="mb-4 space-y-2">
         <ErrorBox error={error} />
-        {notice && (
-          <div className="flex items-start justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <span>{notice}</span>
-            <button onClick={() => setNotice('')} aria-label="Cerrar aviso">✕</button>
-          </div>
-        )}
-        {isClosedDay && <p className="rounded-xl bg-white/70 px-4 py-2 text-sm text-muted">Según el horario, el centro está cerrado este día. Puedes crear citas igualmente.</p>}
+        {notice && <Notice tone="warn" onClose={() => setNotice('')}>{notice}</Notice>}
+        {isClosedDay && <Notice>Según el horario, el centro está cerrado este día. Puedes crear citas igualmente.</Notice>}
         <label className="inline-flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> Ver canceladas
+          <input type="checkbox" className="accent-[#6a52f5]" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> Ver canceladas
         </label>
       </div>
 
@@ -158,7 +163,7 @@ export default function AgendaPage() {
         <div className="flex min-w-full">
           {/* Horas */}
           <div className="sticky left-0 z-10 w-16 shrink-0 border-r border-line bg-white">
-            <div className="h-11 border-b border-line" />
+            <div className="h-12 border-b border-line" />
             <div className="relative" style={{ height }}>
               {Array.from({ length: (toMin - fromMin) / 60 }, (_, i) => (
                 <span key={i} className={`absolute right-2 text-xs text-muted ${i === 0 ? 'translate-y-1' : '-translate-y-1/2'}`} style={{ top: i * 60 * PX_PER_MIN }}>
@@ -173,7 +178,7 @@ export default function AgendaPage() {
             const colBlocks = blocks.filter((b) => (!b.room_id && !b.staff_id && !b.machine_id) || b.room_id === col.id)
             return (
               <div key={col.id} className="w-56 min-w-56 flex-1 border-r border-line last:border-r-0">
-                <div className="flex h-11 items-center border-b border-line px-3 text-sm font-semibold">{col.name}</div>
+                <div className="flex h-12 items-center gap-2 border-b border-line px-3 text-sm font-semibold"><DoorOpen size={15} className="text-muted" />{col.name}<span className="ml-auto rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-muted">{items.filter((a) => a.status !== 'cancelled').length}</span></div>
                 <div className="relative cursor-copy" style={{ height }} onClick={(e) => onColumnClick(e, col.id)}>
                   {/* fondo: horas cerradas y líneas */}
                   {Array.from({ length: (toMin - fromMin) / 30 }, (_, i) => {
@@ -181,7 +186,7 @@ export default function AgendaPage() {
                     return (
                       <div
                         key={i}
-                        className={`pointer-events-none absolute inset-x-0 border-t ${i % 2 === 0 ? 'border-line' : 'border-dashed border-stone-100'} ${isOpenAt(m) ? '' : 'bg-stone-100/70'}`}
+                        className={`pointer-events-none absolute inset-x-0 border-t ${i % 2 === 0 ? 'border-line' : 'border-dashed border-stone-100'} ${isOpenAt(m) ? '' : 'bg-[repeating-linear-gradient(135deg,#f6f7f9_0,#f6f7f9_5px,#eef0f4_5px,#eef0f4_10px)]'}`}
                         style={{ top: i * 30 * PX_PER_MIN, height: 30 * PX_PER_MIN }}
                       />
                     )
@@ -192,10 +197,10 @@ export default function AgendaPage() {
                       key={b.id}
                       type="button"
                       onClick={() => setBlocking(b)}
-                      className="absolute inset-x-1 overflow-hidden rounded-lg border border-stone-300 bg-[repeating-linear-gradient(135deg,#f5f5f4_0,#f5f5f4_6px,#e7e5e4_6px,#e7e5e4_12px)] p-1.5 text-left text-xs text-stone-600"
+                      className="absolute inset-x-1 flex items-start gap-1.5 overflow-hidden rounded-lg border border-[#d9dce4] bg-[#eef0f4] p-2 text-left text-xs font-medium text-muted"
                       style={{ top: Math.max(0, top(b.starts_at)), height: Math.max(18, Math.min(height, top(b.ends_at)) - Math.max(0, top(b.starts_at))) }}
                     >
-                      🔒 {b.reason || blockLabel(b)}
+                      <Lock size={12} className="mt-0.5 shrink-0" />{b.reason || blockLabel(b)}
                     </button>
                   ))}
 
@@ -209,25 +214,26 @@ export default function AgendaPage() {
                         key={a.id}
                         type="button"
                         onClick={() => setEditing(a)}
-                        className={`absolute overflow-hidden rounded-lg border-l-4 bg-white p-1.5 text-left text-xs shadow-sm ring-1 ring-line transition hover:shadow-md ${a.status === 'cancelled' ? 'opacity-50 line-through' : ''}`}
+                        className={`absolute overflow-hidden rounded-lg border-l-[3px] p-2 text-left text-xs transition hover:z-10 hover:shadow-lg hover:shadow-black/10 ${a.status === 'cancelled' ? 'opacity-50 line-through' : ''}`}
                         style={{
                           top: top(a.starts_at) + 1,
                           height: h,
-                          left: `calc(${a.lane * w}% + 3px)`,
-                          width: `calc(${w}% - 6px)`,
-                          borderLeftColor: svc?.color || '#c9a882',
+                          left: `calc(${a.lane * w}% + 4px)`,
+                          width: `calc(${w}% - 8px)`,
+                          borderLeftColor: svc?.color || '#6a52f5',
+                          background: `color-mix(in srgb, ${svc?.color || '#6a52f5'} 12%, white)`,
                         }}
                         title={`${a.client?.full_name} · ${svc?.name || ''}`}
                       >
-                        <span className="block font-semibold">{fmtTime(a.starts_at)} {a.client?.full_name}</span>
-                        {h > 34 && <span className="block truncate text-muted">{svc?.name || 'Sin tratamiento'}{staffName ? ` · ${staffName}` : ''}</span>}
-                        {h > 72 && <span className="mt-1 inline-block"><StatusBadge status={a.status} /></span>}
+                        <span className="flex items-center gap-1.5 font-semibold text-ink"><span className="tabular text-muted">{fmtTime(a.starts_at)}</span>{a.client?.full_name}</span>
+                        {h > 44 && <span className="mt-0.5 block truncate text-ink/70">{svc?.name || 'Sin tratamiento'}{staffName ? ` con ${staffName}` : ''}</span>}
+                        {h > 72 && <span className="mt-1.5 inline-block"><StatusBadge status={a.status} /></span>}
                       </button>
                     )
                   })}
 
                   {toDateKey(now) === toDateKey(day) && top(now) >= 0 && top(now) <= height && (
-                    <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-red-400" style={{ top: top(now) }} />
+                    <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-accent" style={{ top: top(now) }}><span className="absolute -top-[5px] -left-[5px] h-2 w-2 rounded-full bg-accent ring-2 ring-white" /></div>
                   )}
                 </div>
               </div>

@@ -39,16 +39,16 @@ export default function ClientPicker({ value, onChange, disabled }) {
 
   if (value) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-stone-300 bg-cream px-3.5 py-2.5 text-sm">
+      <div className="flex items-center justify-between rounded-xl border border-stone-300 bg-subtle px-3.5 py-2.5 text-sm">
         <span><b>{value.full_name}</b>{value.phone && <span className="text-muted"> · {value.phone}</span>}</span>
-        {!disabled && <button type="button" className="text-xs font-semibold text-gold-dark hover:underline" onClick={() => onChange(null)}>Cambiar</button>}
+        {!disabled && <button type="button" className="text-xs font-semibold text-accent hover:underline" onClick={() => onChange(null)}>Cambiar</button>}
       </div>
     )
   }
 
   if (creating) {
     return (
-      <div className="space-y-2 rounded-xl border border-stone-300 bg-cream p-3">
+      <div className="space-y-2 rounded-xl border border-stone-300 bg-subtle p-3">
         <input className="input" placeholder="Nombre y apellidos" value={newName} onChange={(e) => setNewName(e.target.value)} autoFocus />
         <input className="input" placeholder="Teléfono (WhatsApp)" inputMode="tel" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
         {error && <p className="text-xs text-red-700">{error}</p>}
@@ -73,14 +73,14 @@ export default function ClientPicker({ value, onChange, disabled }) {
       {open && (
         <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-line bg-white shadow-lg">
           {results.map((c) => (
-            <button type="button" key={c.id} className="block w-full px-3.5 py-2 text-left text-sm hover:bg-cream" onMouseDown={() => onChange(c)}>
+            <button type="button" key={c.id} className="block w-full px-3.5 py-2 text-left text-sm hover:bg-subtle" onMouseDown={() => onChange(c)}>
               <b>{c.full_name}</b>{c.phone && <span className="text-muted"> · {c.phone}</span>}
             </button>
           ))}
           {results.length === 0 && <p className="px-3.5 py-2 text-sm text-muted">No hay resultados.</p>}
           <button
             type="button"
-            className="block w-full border-t border-line px-3.5 py-2 text-left text-sm font-semibold text-gold-dark hover:bg-cream"
+            className="block w-full border-t border-line px-3.5 py-2 text-left text-sm font-semibold text-accent hover:bg-subtle"
             onMouseDown={() => { setCreating(true); setNewName(/\d/.test(q) ? '' : q); setNewPhone(/\d/.test(q) ? q : '') }}
           >
             + Nueva clienta

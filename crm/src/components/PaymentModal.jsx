@@ -1,5 +1,6 @@
+import { ShoppingBag, Ticket, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { ErrorBox, Field, Modal } from './ui'
+import { ErrorBox, Field, Modal, Tabs } from './ui'
 import ClientPicker from './ClientPicker'
 import { useSettings } from '../lib/settings'
 import { addPayment, addStockMove, loadClientPackages, loadPayments, setAppointmentStatus, consumePackage } from '../lib/data'
@@ -102,8 +103,8 @@ export default function PaymentModal({ appointment, client: initialClient, onClo
   }
 
   const tabs = appointment
-    ? [['cita', 'Cobrar la cita'], ['bono', `Usar bono${usable.length ? ` (${usable.length})` : ''}`]]
-    : [['suelto', 'Cobro'], ['producto', 'Venta de producto'], ['bono', 'Usar bono']]
+    ? [['cita', 'Cobrar la cita', Wallet], ['bono', `Usar bono${usable.length ? ` (${usable.length})` : ''}`, Ticket]]
+    : [['suelto', 'Cobro', Wallet], ['producto', 'Venta de producto', ShoppingBag], ['bono', 'Usar bono', Ticket]]
 
   return (
     <Modal
@@ -111,17 +112,13 @@ export default function PaymentModal({ appointment, client: initialClient, onClo
       onClose={onClose}
       footer={<><button className="btn-ghost" onClick={onClose}>Cancelar</button><button form="pay-form" className="btn-primary" disabled={busy}>{busy ? 'Guardando…' : mode === 'bono' ? 'Descontar sesión' : 'Cobrar'}</button></>}
     >
-      <div className="mb-5 flex flex-wrap gap-2">
-        {tabs.map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setMode(k)} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${mode === k ? 'bg-ink text-white' : 'bg-cream text-muted'}`}>{label}</button>
-        ))}
-      </div>
+      <Tabs tabs={tabs} value={mode} onChange={setMode} className="mb-5" />
       <form id="pay-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         {!appointment && (
           <Field label="Clienta (opcional)" className="sm:col-span-2"><ClientPicker value={client} onChange={setClient} /></Field>
         )}
         {appointment && paid !== 0 && (
-          <p className="rounded-xl bg-cream px-4 py-2 text-sm sm:col-span-2">Ya cobrado de esta cita: <b>{fmtMoney(paid)}</b></p>
+          <p className="rounded-xl bg-subtle px-4 py-2 text-sm sm:col-span-2">Ya cobrado de esta cita: <b>{fmtMoney(paid)}</b></p>
         )}
 
         {mode === 'bono' ? (

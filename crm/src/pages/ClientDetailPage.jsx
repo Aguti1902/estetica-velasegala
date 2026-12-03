@@ -1,3 +1,4 @@
+import { CalendarClock, CalendarPlus, CalendarX2, CheckCircle2, ChevronLeft, Euro, FilePlus2, HeartPulse, History, Images, Mail, MessageCircle, Phone, Plus, Receipt, Ticket, UserRound, Wallet } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -13,7 +14,7 @@ import AppointmentModal from '../components/AppointmentModal'
 import PaymentModal from '../components/PaymentModal'
 import RecordModal from '../components/RecordModal'
 import CategoryBadge from '../components/CategoryBadge'
-import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner, StatusBadge } from '../components/ui'
+import { Avatar, Empty, ErrorBox, Field, Kpi, Modal, Spinner, StatusBadge, Tabs } from '../components/ui'
 
 export default function ClientDetailPage() {
   const { id } = useParams()
@@ -51,40 +52,42 @@ export default function ClientDetailPage() {
   if (!client) return <Spinner />
 
   const TABS = [
-    ['resumen', 'Resumen'],
-    ...(canSeeHealth ? [['expediente', 'Expediente y fotos'], ['salud', 'Salud']] : []),
-    ['bonos', 'Bonos'],
-    ['pagos', 'Pagos'],
-    ['whatsapp', 'WhatsApp'],
+    ['resumen', 'Resumen', UserRound],
+    ...(canSeeHealth ? [['expediente', 'Expediente y fotos', Images], ['salud', 'Salud', HeartPulse]] : []),
+    ['bonos', 'Bonos', Ticket],
+    ['pagos', 'Pagos', Receipt],
+    ['whatsapp', 'WhatsApp', MessageCircle],
   ]
   const category = client.category_id ? s.categoriesById[client.category_id] : null
 
   return (
     <div>
-      <Link to="/clientas" className="text-sm font-semibold text-gold-dark hover:underline">← Clientas</Link>
-      <PageHeader
-        title={<span className="inline-flex flex-wrap items-center gap-3">{client.full_name}<CategoryBadge category={category} /></span>}
-        subtitle={`${client.phone || 'Sin teléfono'}${client.email ? ` · ${client.email}` : ''} · Clienta desde ${fmtDate(client.created_at)}${client.last_visit_at ? ` · Última visita ${fmtDate(client.last_visit_at)}` : ''}`}
-        actions={
-          <>
-            {client.phone && <a className="btn-ghost" href={waLink(client.phone, '')} target="_blank" rel="noreferrer">WhatsApp</a>}
-            <button className="btn-ghost" onClick={() => setCharging({})}>Cobrar</button>
-            <button className="btn-primary" onClick={() => setBooking({ starts_at: new Date().toISOString(), client })}>+ Nueva cita</button>
-          </>
-        }
-      />
+      <Link to="/clientas" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"><ChevronLeft size={16} />Clientas</Link>
+      <div className="card mb-5 flex flex-wrap items-center gap-5 p-5">
+        <Avatar name={client.full_name} color={category?.color || '#6a52f5'} size={60} />
+        <div className="min-w-0 flex-1">
+          <h1 className="flex flex-wrap items-center gap-3 text-[24px] leading-tight font-semibold">{client.full_name}<CategoryBadge category={category} /></h1>
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+            {client.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} />{client.phone}</span>}
+            {client.email && <span className="inline-flex items-center gap-1.5"><Mail size={14} />{client.email}</span>}
+            <span className="inline-flex items-center gap-1.5"><CalendarPlus size={14} />Clienta desde {fmtDate(client.created_at)}</span>
+            {client.last_visit_at && <span className="inline-flex items-center gap-1.5"><History size={14} />Última visita {fmtDate(client.last_visit_at)}</span>}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {client.phone && <a className="btn-ghost" href={waLink(client.phone, '')} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp</a>}
+          <button className="btn-ghost" onClick={() => setCharging({})}><Wallet size={16} />Cobrar</button>
+          <button className="btn-primary" onClick={() => setBooking({ starts_at: new Date().toISOString(), client })}><Plus size={16} />Nueva cita</button>
+        </div>
+      </div>
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Visitas realizadas" value={stats.done} />
-        <Stat label="Próximas citas" value={stats.upcoming.length} />
-        <Stat label="No vino" value={stats.noShows} />
-        <Stat label="Gastado en citas" value={fmtMoney(stats.spent)} />
+        <Kpi label="Visitas realizadas" value={stats.done} icon={CheckCircle2} />
+        <Kpi label="Próximas citas" value={stats.upcoming.length} icon={CalendarClock} tone="sky" />
+        <Kpi label="No vino" value={stats.noShows} icon={CalendarX2} tone="amber" />
+        <Kpi label="Gastado en citas" value={fmtMoney(stats.spent)} icon={Euro} tone="green" />
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-2">
-        {TABS.map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-ink text-white' : 'bg-white text-muted ring-1 ring-line hover:text-ink'}`}>{label}</button>
-        ))}
-      </div>
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
       <ErrorBox error={error} />
 
       {tab === 'resumen' && (
@@ -96,7 +99,7 @@ export default function ClientDetailPage() {
               <ul className="divide-y divide-line">
                 {appts.map((a) => (
                   <li key={a.id}>
-                    <button className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm hover:bg-cream/50" onClick={() => setBooking({ ...a, client })}>
+                    <button className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm hover:bg-subtle/50" onClick={() => setBooking({ ...a, client })}>
                       <span>
                         <b>{fmtDateTime(a.starts_at)}</b>
                         <span className="block text-muted">{a.service?.name || 'Sin tratamiento'}{a.staff?.full_name ? ` · ${a.staff.full_name}` : ''}{a.price != null ? ` · ${fmtMoney(a.price)}` : ''}</span>
@@ -141,14 +144,6 @@ export default function ClientDetailPage() {
   )
 }
 
-function Stat({ label, value }) {
-  return (
-    <div className="card p-4">
-      <p className="text-xs tracking-wide text-muted uppercase">{label}</p>
-      <p className="mt-1 font-display text-2xl font-semibold">{value}</p>
-    </div>
-  )
-}
 
 // ── Datos ───────────────────────────────────
 function ClientForm({ client, onSaved }) {
@@ -246,7 +241,7 @@ function RecordsTab({ client, onNew, onOpen, version }) {
   return (
     <div className="space-y-4">
       <ErrorBox error={error} />
-      <button className="btn-primary" onClick={onNew}>+ Nueva ficha de visita</button>
+      <button className="btn-primary" onClick={onNew}><FilePlus2 size={16} />Nueva ficha de visita</button>
       {records.length === 0 && loose.length === 0 && <Empty title="Sin visitas registradas">Abre una cita de la agenda y pulsa «Ficha de la visita».</Empty>}
       {records.map((r) => (
         <article key={r.id} className="card p-5">
@@ -329,7 +324,7 @@ function HealthForm({ clientId }) {
     <form onSubmit={save} className="card grid max-w-3xl gap-4 p-5">
       <div>
         <h2 className="font-display text-lg font-semibold">Salud y contraindicaciones</h2>
-        <p className="text-xs text-muted">Datos protegidos: solo los ven administración y profesionales. {form.updated_at && `Última actualización: ${fmtDateTime(form.updated_at)}.`}</p>
+        <p className="text-[13px] text-muted">Datos protegidos: solo los ven administración y profesionales. {form.updated_at && `Última actualización: ${fmtDateTime(form.updated_at)}.`}</p>
       </div>
       <Field label="Alergias"><textarea className="input min-h-16" value={form.allergies} onChange={set('allergies')} /></Field>
       <Field label="Medicación"><textarea className="input min-h-16" value={form.medication} onChange={set('medication')} /></Field>
@@ -374,7 +369,7 @@ function PackagesTab({ client, version, onChanged }) {
   return (
     <div className="space-y-4">
       <ErrorBox error={error} />
-      <button className="btn-primary" onClick={() => setSelling(true)} disabled={!hasTypes}>+ Vender bono</button>
+      <button className="btn-primary" onClick={() => setSelling(true)} disabled={!hasTypes}><Ticket size={16} />Vender bono</button>
       {!hasTypes && <p className="text-sm text-muted">Crea primero los tipos de bono en Ajustes → Bonos.</p>}
       {rows.length === 0 ? <Empty title="Sin bonos" /> : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -394,13 +389,13 @@ function PackagesTab({ client, version, onChanged }) {
                 </div>
                 <div className="mt-3 flex gap-1">
                   {Array.from({ length: p.sessions_total }, (_, i) => (
-                    <span key={i} className={`h-2 flex-1 rounded-full ${i < p.sessions_used ? 'bg-gold' : 'bg-stone-200'}`} />
+                    <span key={i} className={`h-1.5 flex-1 rounded-full ${i < p.sessions_used ? 'bg-gradient-to-r from-rose to-accent' : 'bg-subtle'}`} />
                   ))}
                 </div>
                 {p.uses?.length > 0 && (
                   <ul className="mt-3 space-y-1 text-sm">
                     {[...p.uses].sort((a, b) => new Date(a.used_at) - new Date(b.used_at)).map((u, i) => (
-                      <li key={u.id} className="flex justify-between"><span>Sesión {i + 1} · {fmtDateTime(u.used_at)}</span><button className="text-xs text-gold-dark hover:underline" onClick={() => undo(u.id)}>Deshacer</button></li>
+                      <li key={u.id} className="flex justify-between"><span>Sesión {i + 1} · {fmtDateTime(u.used_at)}</span><button className="text-xs text-accent hover:underline" onClick={() => undo(u.id)}>Deshacer</button></li>
                     ))}
                   </ul>
                 )}
@@ -467,13 +462,13 @@ function PaymentsTab({ clientId, version }) {
   return rows.length === 0 ? <Empty title="Sin pagos" /> : (
     <div className="card overflow-hidden">
       <table className="w-full text-sm">
-        <thead className="bg-cream text-left text-xs tracking-wide text-muted uppercase"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Concepto</th><th className="px-4 py-3">Forma</th><th className="px-4 py-3 text-right">Importe</th></tr></thead>
+        <thead className="bg-subtle text-left text-xs text-muted"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Concepto</th><th className="px-4 py-3">Forma</th><th className="px-4 py-3 text-right">Importe</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className="border-t border-line"><td className="px-4 py-2.5">{fmtDateTime(r.paid_at)}</td><td className="px-4 py-2.5">{r.concept}</td><td className="px-4 py-2.5">{METHODS[r.method]}</td><td className={`px-4 py-2.5 text-right font-semibold ${r.amount < 0 ? 'text-red-700' : ''}`}>{fmtMoney(r.amount)}</td></tr>
           ))}
         </tbody>
-        <tfoot><tr className="border-t border-line bg-cream"><td colSpan={3} className="px-4 py-2.5 font-semibold">Total</td><td className="px-4 py-2.5 text-right font-semibold">{fmtMoney(total)}</td></tr></tfoot>
+        <tfoot><tr className="border-t border-line bg-subtle"><td colSpan={3} className="px-4 py-2.5 font-semibold">Total</td><td className="px-4 py-2.5 text-right font-semibold">{fmtMoney(total)}</td></tr></tfoot>
       </table>
     </div>
   )
@@ -493,7 +488,7 @@ function MessagesTab({ clientId }) {
   return rows.length === 0 ? <Empty title="No hay mensajes" /> : (
     <ul className="card max-w-3xl space-y-2 p-5">
       {rows.map((m) => (
-        <li key={m.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? 'ml-auto bg-emerald-50' : 'bg-cream'}`}>
+        <li key={m.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? 'ml-auto bg-emerald-50' : 'bg-subtle'}`}>
           <p className="whitespace-pre-line">{m.body}</p>
           <p className="mt-1 text-[11px] text-muted">{fmtDateTime(m.created_at)} · {MSG_STATUS[m.status] || m.status}{m.channel === 'manual' ? ' · a mano' : ''}{m.error ? ` · ${m.error}` : ''}</p>
         </li>

@@ -1,75 +1,175 @@
-import { NavLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import {
+  Activity, BarChart3, Boxes, CalendarDays, ChevronsUpDown, LayoutDashboard, LogOut, Menu, MessageCircle,
+  Percent, Plus, Search, Settings, Users, Wallet, X,
+} from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import { ROLES } from '../lib/format'
-import { ErrorBox, Spinner } from './ui'
+import CommandPalette from './CommandPalette'
+import BrandMark from './BrandMark'
+import { Avatar, ErrorBox, Spinner } from './ui'
 
-const NAV = [
-  { to: '/inicio', label: 'Inicio', icon: '⌂' },
-  { to: '/agenda', label: 'Agenda', icon: '◷' },
-  { to: '/clientas', label: 'Clientas', icon: '♀' },
-  { to: '/caja', label: 'Caja', icon: '€' },
-  { to: '/mensajes', label: 'WhatsApp', icon: '✆' },
-  { to: '/comisiones', label: 'Comisiones', icon: '%', roles: ['admin', 'profesional'] },
-  { to: '/inventario', label: 'Inventario', icon: '▦' },
-  { to: '/informes', label: 'Informes', icon: '▤', admin: true },
-  { to: '/ajustes', label: 'Ajustes', icon: '⚙', admin: true },
-  { to: '/actividad', label: 'Actividad', icon: '☰', admin: true },
+const GROUPS = [
+  {
+    label: 'Día a día',
+    items: [
+      { to: '/inicio', label: 'Inicio', icon: LayoutDashboard },
+      { to: '/agenda', label: 'Agenda', icon: CalendarDays },
+      { to: '/clientas', label: 'Clientas', icon: Users },
+      { to: '/caja', label: 'Caja', icon: Wallet },
+      { to: '/mensajes', label: 'WhatsApp', icon: MessageCircle },
+    ],
+  },
+  {
+    label: 'Gestión',
+    items: [
+      { to: '/comisiones', label: 'Comisiones', icon: Percent, roles: ['admin', 'profesional'] },
+      { to: '/inventario', label: 'Inventario', icon: Boxes },
+      { to: '/informes', label: 'Informes', icon: BarChart3, admin: true },
+    ],
+  },
+  {
+    label: 'Centro',
+    items: [
+      { to: '/ajustes', label: 'Ajustes', icon: Settings, admin: true },
+      { to: '/actividad', label: 'Actividad', icon: Activity, admin: true },
+    ],
+  },
 ]
 
 export default function Layout({ children }) {
   const { staff, isAdmin, signOut } = useAuth()
   const settings = useSettings()
+  const nav = useNavigate()
+  const location = useLocation()
+  const [openFor, setOpenFor] = useState(null) // ruta en la que se abrió el menú móvil
+  const [palette, setPalette] = useState(false)
+  const open = openFor === location.pathname
 
-  return (
-    <div className="flex min-h-full flex-col md:flex-row">
-      <aside className="flex shrink-0 flex-col gap-6 border-b border-line bg-white/80 p-5 backdrop-blur md:sticky md:top-0 md:h-screen md:w-60 md:border-r md:border-b-0">
-        <div>
-          <p className="font-display text-xl font-semibold leading-tight">{settings.brand?.name || 'Vela-Segalà'}</p>
-          <p className="text-xs tracking-wide text-muted uppercase">Estética · CRM</p>
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((v) => !v) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const visible = (n) => (!n.admin || isAdmin) && (!n.roles || n.roles.includes(staff.role))
+
+  const sidebar = (
+    <div className="flex h-full flex-col bg-night text-night-text">
+      <div className="flex items-center gap-3 px-5 pt-5 pb-4">
+        <BrandMark />
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-semibold text-white">{settings.brand?.name || 'Vela-Segalà'}</p>
+          <p className="text-xs text-night-text">CRM de estética</p>
         </div>
+      </div>
 
-        {settings.activeCenters?.length > 1 && (
+      {settings.activeCenters?.length > 1 && (
+        <label className="relative mx-3 mb-2 block">
+          <span className="sr-only">Centro</span>
           <select
-            className="input"
+            className="w-full appearance-none rounded-[9px] border border-night-line bg-night-2 py-2 pr-8 pl-3 text-sm text-white outline-none focus:border-accent"
             value={settings.center?.id || ''}
             onChange={(e) => settings.setCenterId(e.target.value)}
-            aria-label="Centro"
           >
             {settings.activeCenters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-        )}
+          <ChevronsUpDown size={14} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" />
+        </label>
+      )}
 
-        <nav className="flex gap-1 overflow-x-auto md:flex-col">
-          {NAV.filter((n) => (!n.admin || isAdmin) && (!n.roles || n.roles.includes(staff.role))).map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm whitespace-nowrap transition ${
-                  isActive ? 'bg-cream font-semibold text-ink ring-1 ring-line' : 'text-muted hover:bg-cream/70'
-                }`
-              }
-            >
-              <span aria-hidden className="w-4 text-center">{n.icon}</span>
-              {n.label}
-            </NavLink>
-          ))}
-        </nav>
+      <button
+        onClick={() => setPalette(true)}
+        className="mx-3 mb-3 flex items-center gap-2 rounded-[9px] border border-night-line bg-night-2 px-3 py-2 text-left text-sm text-night-text transition hover:border-[#363b4c] hover:text-white"
+      >
+        <Search size={15} />
+        <span className="flex-1">Buscar…</span>
+        <kbd className="rounded border border-night-line px-1.5 font-mono text-[11px]">⌘K</kbd>
+      </button>
 
-        <div className="flex items-center justify-between gap-3 text-sm md:mt-auto md:block md:border-t md:border-line md:pt-4">
-          <div>
-            <p className="font-semibold">{staff.full_name}</p>
-            <p className="text-xs text-muted">{ROLES[staff.role]}</p>
-          </div>
-          <button onClick={signOut} className="text-xs font-semibold text-gold-dark hover:underline md:mt-3">Cerrar sesión</button>
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+        {GROUPS.map((g) => {
+          const items = g.items.filter(visible)
+          if (!items.length) return null
+          return (
+            <div key={g.label}>
+              <p className="mb-1.5 px-2.5 text-xs font-medium text-[#5d6377]">{g.label}</p>
+              <div className="space-y-0.5">
+                {items.map((n) => (
+                  <NavLink
+                    key={n.to}
+                    to={n.to}
+                    className={({ isActive }) =>
+                      `relative flex items-center gap-3 rounded-[9px] px-2.5 py-2 text-sm transition ${
+                        isActive ? 'bg-white/[0.07] font-medium text-white' : 'hover:bg-white/[0.04] hover:text-white'
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {isActive && <span className="absolute top-1.5 bottom-1.5 -left-3 w-[3px] rounded-r-full bg-accent shadow-[0_0_12px_2px_rgba(106,82,245,0.6)]" />}
+                        <n.icon size={17} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? 'text-[#a99bff]' : ''} />
+                        {n.label}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </nav>
+
+      <div className="flex items-center gap-3 border-t border-night-line px-4 py-4">
+        <Avatar name={staff.full_name} color={staff.color} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-white">{staff.full_name}</p>
+          <p className="text-xs">{ROLES[staff.role]}</p>
         </div>
-      </aside>
+        <button onClick={signOut} className="rounded-lg p-2 transition hover:bg-white/[0.06] hover:text-white" aria-label="Cerrar sesión" title="Cerrar sesión">
+          <LogOut size={16} />
+        </button>
+      </div>
+    </div>
+  )
 
-      <main className="min-w-0 flex-1 p-4 md:p-8">
+  return (
+    <div className="min-h-full md:pl-64">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 md:block">{sidebar}</aside>
+
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-night-line bg-night px-4 py-3 text-white md:hidden">
+        <button onClick={() => setOpenFor(location.pathname)} aria-label="Abrir menú" className="rounded-lg p-1.5 hover:bg-white/10"><Menu size={20} /></button>
+        <span className="flex items-center gap-2 text-sm font-semibold"><BrandMark small />{settings.brand?.name || 'Vela-Segalà'}</span>
+        <button onClick={() => setPalette(true)} aria-label="Buscar" className="rounded-lg p-1.5 hover:bg-white/10"><Search size={20} /></button>
+      </header>
+      {open && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpenFor(null)} />
+          <aside className="absolute inset-y-0 left-0 w-72">
+            {sidebar}
+            <button onClick={() => setOpenFor(null)} className="absolute top-4 right-3 rounded-lg p-1.5 text-night-text hover:bg-white/10" aria-label="Cerrar menú"><X size={18} /></button>
+          </aside>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-[1440px] px-4 py-6 md:px-8 md:py-8">
         {settings.error && <ErrorBox error={settings.error} />}
         {!settings.loaded && !settings.error ? <Spinner /> : children}
       </main>
+
+      <button
+        onClick={() => nav('/agenda?nueva=1')}
+        className="fixed right-4 bottom-4 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-white shadow-lg shadow-accent/40 md:hidden"
+        aria-label="Nueva cita"
+      >
+        <Plus size={22} />
+      </button>
+
+      {palette && <CommandPalette onClose={() => setPalette(false)} />}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, Download, HandCoins, Percent } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -5,7 +6,7 @@ import { loadCommissions, loadSettlements, settleCommissions } from '../lib/data
 import { friendlyError } from '../lib/errors'
 import { fmtDate, fmtDateTime, fmtMoney, toDateKey } from '../lib/format'
 import { downloadCsv } from '../lib/csv'
-import { Empty, ErrorBox, PageHeader, Spinner } from '../components/ui'
+import { Avatar, Empty, ErrorBox, PageHeader, Spinner } from '../components/ui'
 
 function monthRange(offset = 0) {
   const n = new Date()
@@ -70,40 +71,41 @@ export default function ComisionesPage() {
   return (
     <div>
       <PageHeader
+        icon={Percent}
         title="Comisiones"
         subtitle={`Comisiones de las citas realizadas · ${monthLabel}`}
         actions={
           <>
-            <button className="btn-ghost" onClick={() => setRange(([f]) => [new Date(f.getFullYear(), f.getMonth() - 1, 1), new Date(f.getFullYear(), f.getMonth(), 1)])}>‹ Mes anterior</button>
-            <button className="btn-ghost" onClick={() => setRange(([f]) => [new Date(f.getFullYear(), f.getMonth() + 1, 1), new Date(f.getFullYear(), f.getMonth() + 2, 1)])}>Mes siguiente ›</button>
+            <button className="btn-ghost" onClick={() => setRange(([f]) => [new Date(f.getFullYear(), f.getMonth() - 1, 1), new Date(f.getFullYear(), f.getMonth(), 1)])}><ChevronLeft size={16} />Mes anterior</button>
+            <button className="btn-ghost" onClick={() => setRange(([f]) => [new Date(f.getFullYear(), f.getMonth() + 1, 1), new Date(f.getFullYear(), f.getMonth() + 2, 1)])}>Mes siguiente<ChevronRight size={16} /></button>
             {isAdmin && (
               <select className="input w-auto" value={staffId} onChange={(e) => setStaffId(e.target.value)}>
                 <option value="">Todo el equipo</option>
                 {s.activeStaff.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
               </select>
             )}
-            {rows?.length > 0 && <button className="btn-ghost" onClick={exportCsv}>Exportar a Excel</button>}
+            {rows?.length > 0 && <button className="btn-ghost" onClick={exportCsv}><Download size={15} />Exportar a Excel</button>}
           </>
         }
       />
       <ErrorBox error={error} />
       <p className="mb-4 text-sm text-muted">El porcentaje se configura en cada tratamiento (Ajustes → Tratamientos) o, si no tiene, en cada persona del equipo.</p>
-      {!rows ? <Spinner /> : rows.length === 0 ? <Empty title="No hay comisiones este mes" /> : (
+      {!rows ? <Spinner /> : rows.length === 0 ? <Empty icon={Percent} title="No hay comisiones este mes" /> : (
         <>
           <div className="mb-6 grid gap-3 md:grid-cols-3">
             {byStaff.map((x) => (
               <div key={x.staffId} className="card p-5">
-                <p className="font-semibold">{s.staffById[x.staffId]?.full_name}</p>
-                <p className="text-xs text-muted">{x.count} {x.count === 1 ? "cita" : "citas"}</p>
+                <div className="flex items-center gap-3"><Avatar name={s.staffById[x.staffId]?.full_name} color={s.staffById[x.staffId]?.color} size={32} /><p className="font-semibold">{s.staffById[x.staffId]?.full_name}</p></div>
+                <p className="text-[13px] text-muted">{x.count} {x.count === 1 ? "cita" : "citas"}</p>
                 <p className="mt-2 font-display text-2xl font-semibold">{fmtMoney(x.total)}</p>
                 <p className="text-sm">Pendiente: <b className={x.pending > 0 ? 'text-amber-700' : ''}>{fmtMoney(x.pending)}</b> · Pagado: {fmtMoney(x.paid)}</p>
-                {isAdmin && x.pending > 0 && <button className="btn-primary mt-3" disabled={busy} onClick={() => settle(x)}>Liquidar pendiente</button>}
+                {isAdmin && x.pending > 0 && <button className="btn-primary mt-3" disabled={busy} onClick={() => settle(x)}><HandCoins size={16} />Liquidar pendiente</button>}
               </div>
             ))}
           </div>
           <div className="card overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-cream text-left text-xs tracking-wide text-muted uppercase">
+              <thead className="bg-subtle text-left text-xs text-muted">
                 <tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Profesional</th><th className="px-4 py-3">Clienta · tratamiento</th><th className="px-4 py-3 text-right">Cita</th><th className="px-4 py-3 text-right">%</th><th className="px-4 py-3 text-right">Comisión</th><th className="px-4 py-3">Estado</th></tr>
               </thead>
               <tbody>

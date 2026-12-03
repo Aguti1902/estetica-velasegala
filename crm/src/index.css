@@ -1,38 +1,70 @@
 @import "tailwindcss";
 
+/* ─────────────────────────────────────────────
+   Vela-Segalà CRM · sistema visual
+   Lienzo gris frío, superficies blancas con borde (sin sombras de tarjeta),
+   menú lateral nocturno y un único acento: iris.
+   ───────────────────────────────────────────── */
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Segoe UI", sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
-  --color-ink: #1c1917;
-  --color-muted: #78716c;
-  --color-line: rgba(28, 25, 23, 0.09);
-  --color-sand: #f0eeeb;
-  --color-cream: #f7f4f0;
-  --color-gold: #c9a882;
-  --color-gold-dark: #8a6d4b;
+  --font-sans: "Geist", "Inter", system-ui, sans-serif;
+  --font-display: "Geist", "Inter", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+
+  --color-canvas: #f3f4f7;
+  --color-surface: #ffffff;
+  --color-subtle: #f1f2f6;
+  --color-ink: #161922;
+  --color-muted: #686e7d;
+  --color-line: #e3e5eb;
+  --color-accent: #6a52f5;
+  --color-accent-soft: #efecff;
+  --color-rose: #ec6a9c;
+  --color-night: #11131b;
+  --color-night-2: #1a1d28;
+  --color-night-line: #262a37;
+  --color-night-text: #9aa0b2;
+
+  --radius-card: 14px;
+  --radius-control: 9px;
 }
 
 html, body, #root { height: 100%; }
-body { background: var(--color-sand); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01", "cv11";
+}
+h1, h2, h3, .font-display { letter-spacing: -0.02em; }
+.tabular { font-variant-numeric: tabular-nums; }
+::selection { background: var(--color-accent-soft); }
+
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 @utility input {
-  @apply w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-gold-dark focus:ring-2 focus:ring-gold/30;
+  @apply w-full rounded-[9px] border border-line bg-white px-3 py-2 text-sm text-ink outline-none transition placeholder:text-muted/70 hover:border-[#cfd2da] focus:border-accent focus:ring-4 focus:ring-accent/12;
 }
 @utility label {
-  @apply mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase;
+  @apply mb-1.5 block text-[13px] font-medium text-ink/80;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex h-9 items-center justify-center gap-2 rounded-[9px] px-3.5 text-sm font-medium whitespace-nowrap transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-ink text-white hover:bg-stone-700;
+  @apply btn bg-accent text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(60,40,180,0.35)] hover:bg-[#5a42e8];
 }
 @utility btn-ghost {
-  @apply btn border border-stone-300 bg-white text-ink hover:bg-cream;
+  @apply btn border border-line bg-white text-ink hover:border-[#cfd2da] hover:bg-subtle;
 }
 @utility btn-danger {
-  @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+  @apply btn border border-red-200 bg-white text-red-600 hover:bg-red-50;
 }
 @utility card {
-  @apply rounded-2xl border border-line bg-white shadow-[0_4px_20px_rgba(28,25,23,0.05)];
+  @apply rounded-[14px] border border-line bg-white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

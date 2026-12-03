@@ -1,3 +1,4 @@
+import { Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -7,17 +8,17 @@ import { callApi } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { ROLES, fmtMoney } from '../lib/format'
 import { WEEKDAYS, formatDayHours, parseDayHours } from '../lib/hours'
-import { Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Empty, ErrorBox, Field, Modal, PageHeader, Tabs } from '../components/ui'
 
 const TABS = [
-  { id: 'centers', label: 'Centros' },
-  { id: 'rooms', label: 'Cabinas' },
-  { id: 'machines', label: 'Máquinas' },
-  { id: 'services', label: 'Tratamientos' },
-  { id: 'staff', label: 'Equipo' },
-  { id: 'categories', label: 'Categorías de clientas' },
-  { id: 'packages', label: 'Bonos' },
-  { id: 'general', label: 'General' },
+  ['centers', 'Centros', Building2],
+  ['rooms', 'Cabinas', DoorOpen],
+  ['machines', 'Máquinas', Zap],
+  ['services', 'Tratamientos', Sparkles],
+  ['staff', 'Equipo', Users],
+  ['categories', 'Categorías', Tags],
+  ['packages', 'Bonos', Ticket],
+  ['general', 'General', SlidersHorizontal],
 ]
 
 export default function SettingsPage() {
@@ -28,14 +29,8 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="Ajustes" subtitle="Centros, cabinas, máquinas, tratamientos y equipo" />
-      <div className="mb-5 flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === t.id ? 'bg-ink text-white' : 'bg-white text-muted ring-1 ring-line hover:text-ink'}`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageHeader icon={Settings} title="Ajustes" subtitle="Centros, cabinas, máquinas, tratamientos, equipo y bonos" />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'centers' && <CentersTab onEdit={setEditing} />}
       {tab === 'rooms' && <SimpleTab table="rooms" title="cabina" onEdit={setEditing} />}
       {tab === 'machines' && <SimpleTab table="machines" title="máquina" onEdit={setEditing} />}
@@ -59,7 +54,7 @@ export default function SettingsPage() {
 function ListCard({ rows, empty, onNew, newLabel, render }) {
   return (
     <div className="space-y-3">
-      <button className="btn-primary" onClick={onNew}>{newLabel}</button>
+      <button className="btn-primary" onClick={onNew}><Plus size={16} />{newLabel.replace(/^\+ /, '')}</button>
       {rows.length === 0 ? <Empty title={empty} /> : (
         <div className="card divide-y divide-line">{rows.map(render)}</div>
       )}
@@ -69,12 +64,12 @@ function ListCard({ rows, empty, onNew, newLabel, render }) {
 
 function Row({ title, subtitle, inactive, onClick }) {
   return (
-    <button onClick={onClick} className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-cream/60">
+    <button onClick={onClick} className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-subtle/60">
       <span>
         <span className={`font-semibold ${inactive ? 'text-muted line-through' : ''}`}>{title}</span>
         {subtitle && <span className="block text-sm text-muted">{subtitle}</span>}
       </span>
-      <span className="text-sm font-semibold text-gold-dark">Editar</span>
+      <Pencil size={15} className="text-muted" />
     </button>
   )
 }
@@ -239,7 +234,7 @@ function ServiceModal({ row, onClose }) {
   const { busy, error, setError, save } = useSave('services', onClose)
   const [form, setForm] = useState({
     name: row?.name || '', category: row?.category || 'Facial', duration_min: row?.duration_min || 60,
-    price: row?.price ?? '', machine_id: row?.machine_id || '', color: row?.color || '#c9a882',
+    price: row?.price ?? '', machine_id: row?.machine_id || '', color: row?.color || '#6a52f5',
     booksy_service_id: row?.booksy_service_id || '', active: row?.active ?? true,
     pre_instructions: row?.pre_instructions || '', post_instructions: row?.post_instructions || '',
     commission_pct: row?.commission_pct ?? '',
@@ -291,7 +286,7 @@ function ServiceModal({ row, onClose }) {
                 <button type="button" className="btn-ghost" onClick={() => setItems(items.filter((_, j) => j !== i))} aria-label="Quitar">✕</button>
               </div>
             ))}
-            <button type="button" className="text-xs font-semibold text-gold-dark hover:underline" onClick={() => setItems([...items, { product_id: '', qty: 1 }])}>+ Añadir producto</button>
+            <button type="button" className="text-xs font-semibold text-accent hover:underline" onClick={() => setItems([...items, { product_id: '', qty: 1 }])}>+ Añadir producto</button>
           </div>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={set('active')} /> Se puede reservar</label>
@@ -304,7 +299,7 @@ function ServiceModal({ row, onClose }) {
 function StaffModal({ row, onClose }) {
   const s = useSettings()
   const { staff: me } = useAuth()
-  const [form, setForm] = useState({ full_name: row?.full_name || '', email: row?.email || '', role: row?.role || 'profesional', color: row?.color || '#c9a882', active: row?.active ?? true, commission_pct: row?.commission_pct ?? 0 })
+  const [form, setForm] = useState({ full_name: row?.full_name || '', email: row?.email || '', role: row?.role || 'profesional', color: row?.color || '#6a52f5', active: row?.active ?? true, commission_pct: row?.commission_pct ?? 0 })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -360,9 +355,9 @@ function CategoriesTab({ onEdit }) {
       newLabel="+ Nueva categoría"
       onNew={() => onEdit({ table: 'client_categories', row: null })}
       render={(c) => (
-        <button key={c.id} onClick={() => onEdit({ table: 'client_categories', row: c })} className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-cream/60">
+        <button key={c.id} onClick={() => onEdit({ table: 'client_categories', row: c })} className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-subtle/60">
           <span className="flex items-center gap-3"><span className="h-4 w-4 rounded-full" style={{ background: c.color }} /><span><b>{c.name}</b>{c.description && <span className="block text-sm text-muted">{c.description}</span>}</span></span>
-          <span className="text-sm font-semibold text-gold-dark">Editar</span>
+          <span className="text-sm font-semibold text-accent">Editar</span>
         </button>
       )}
     />
@@ -372,7 +367,7 @@ function CategoriesTab({ onEdit }) {
 function CategoryModal({ row, onClose }) {
   const s = useSettings()
   const { busy, error, setError, save } = useSave('client_categories', onClose)
-  const [form, setForm] = useState({ name: row?.name || '', color: row?.color || '#c9a882', description: row?.description || '', sort_order: row?.sort_order ?? s.categories.length })
+  const [form, setForm] = useState({ name: row?.name || '', color: row?.color || '#6a52f5', description: row?.description || '', sort_order: row?.sort_order ?? s.categories.length })
   async function remove() {
     if (!confirm('¿Borrar esta categoría? Las clientas que la tengan se quedarán sin categoría.')) return
     try { await deleteRow('client_categories', row.id); await s.reload(); onClose() } catch (e) { setError(friendlyError(e)) }

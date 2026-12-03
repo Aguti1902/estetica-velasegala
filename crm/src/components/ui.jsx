@@ -1,27 +1,31 @@
 import { useEffect } from 'react'
+import { AlertCircle, Inbox, Loader2, X } from 'lucide-react'
 import { STATUSES } from '../lib/format'
 
-export function Modal({ title, onClose, children, footer, wide = false }) {
+export function Modal({ title, subtitle, onClose, children, footer, wide = false }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose?.()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/40 p-4 pt-[6vh]" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0b0d14]/45 p-4 pt-[6vh] backdrop-blur-[3px]" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        className={`card w-full ${wide ? 'max-w-3xl' : 'max-w-xl'}`}
+        aria-label={typeof title === 'string' ? title : undefined}
+        className={`w-full overflow-hidden rounded-2xl border border-line bg-white shadow-2xl shadow-black/15 ${wide ? 'max-w-3xl' : 'max-w-xl'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
-          <h2 className="font-display text-xl font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg px-2 py-1 text-muted hover:bg-cream" aria-label="Cerrar">✕</button>
+        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4">
+          <div>
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+          </div>
+          <button onClick={onClose} className="-mr-2 rounded-lg p-2 text-muted transition hover:bg-subtle hover:text-ink" aria-label="Cerrar"><X size={18} /></button>
         </div>
-        <div className="px-6 py-5">{children}</div>
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}
+        <div className="px-6 pb-5">{children}</div>
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-subtle/60 px-6 py-3.5">{footer}</div>}
       </div>
     </div>
   )
@@ -37,15 +41,23 @@ export function Field({ label, children, hint, className = '' }) {
   )
 }
 
+const STATUS_DOT = {
+  pending: 'bg-amber-500', confirmed: 'bg-emerald-500', completed: 'bg-sky-500', no_show: 'bg-orange-500', cancelled: 'bg-red-500',
+}
 export function StatusBadge({ status }) {
   const s = STATUSES[status] || STATUSES.pending
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${s.cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status] || STATUS_DOT.pending}`} />
+      {s.label}
+    </span>
+  )
 }
 
 export function Spinner({ label = 'Cargando…' }) {
   return (
-    <div className="flex items-center gap-3 p-8 text-sm text-muted">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-stone-300 border-t-ink" />
+    <div className="flex items-center gap-2.5 p-8 text-sm text-muted">
+      <Loader2 size={16} className="animate-spin" />
       {label}
     </div>
   )
@@ -53,26 +65,113 @@ export function Spinner({ label = 'Cargando…' }) {
 
 export function ErrorBox({ error }) {
   if (!error) return null
-  return <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>
-}
-
-export function Empty({ title, children }) {
   return (
-    <div className="rounded-2xl border border-dashed border-stone-300 bg-white/60 px-6 py-10 text-center">
-      <p className="font-semibold">{title}</p>
-      {children && <div className="mt-1 text-sm text-muted">{children}</div>}
+    <div className="flex items-start gap-2.5 rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+      <AlertCircle size={16} className="mt-0.5 shrink-0" />
+      <span>{error}</span>
     </div>
   )
 }
 
-export function PageHeader({ title, subtitle, actions }) {
+export function Notice({ tone = 'info', icon: Icon, children, onClose }) {
+  const tones = {
+    info: 'border-accent/20 bg-accent-soft text-[#3d2db0]',
+    warn: 'border-amber-200 bg-amber-50 text-amber-900',
+    ok: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+  }
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="font-display text-3xl font-semibold">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+    <div className={`flex items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-sm ${tones[tone]}`}>
+      {Icon && <Icon size={16} className="mt-0.5 shrink-0" />}
+      <div className="flex-1">{children}</div>
+      {onClose && <button onClick={onClose} aria-label="Cerrar aviso" className="opacity-60 hover:opacity-100"><X size={15} /></button>}
+    </div>
+  )
+}
+
+export function Empty({ title, children, icon: Icon = Inbox, action }) {
+  return (
+    <div className="flex flex-col items-center rounded-[14px] border border-dashed border-[#d6d9e1] bg-white/60 px-6 py-12 text-center">
+      <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-subtle text-muted"><Icon size={20} /></span>
+      <p className="font-medium">{title}</p>
+      {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+export function PageHeader({ title, subtitle, actions, icon: Icon }) {
+  return (
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex items-center gap-3.5">
+        {Icon && <span className="hidden h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-accent sm:flex"><Icon size={20} /></span>}
+        <div>
+          <h1 className="text-[26px] leading-tight font-semibold">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  )
+}
+
+/** Pestañas tipo control segmentado */
+export function Tabs({ tabs, value, onChange, className = '' }) {
+  return (
+    <div className={`mb-6 inline-flex max-w-full gap-1 overflow-x-auto rounded-[11px] border border-line bg-white p-1 ${className}`} role="tablist">
+      {tabs.map(([k, label, Icon]) => (
+        <button
+          key={k}
+          role="tab"
+          aria-selected={value === k}
+          onClick={() => onChange(k)}
+          className={`flex items-center gap-2 rounded-[8px] px-3 py-1.5 text-sm whitespace-nowrap transition ${value === k ? 'bg-night font-medium text-white shadow-sm' : 'text-muted hover:bg-subtle hover:text-ink'}`}
+        >
+          {Icon && <Icon size={15} />}
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const KPI_TONES = {
+  accent: 'bg-accent-soft text-accent', rose: 'bg-[#fdebf2] text-[#d0457c]', green: 'bg-emerald-50 text-emerald-600',
+  amber: 'bg-amber-50 text-amber-600', sky: 'bg-sky-50 text-sky-600', slate: 'bg-subtle text-muted',
+}
+
+/** Indicador con icono (si se pasa `link`, toda la tarjeta es un enlace) */
+export function Kpi({ label, value, hint, icon: Icon, tone = 'accent', link: LinkEl, warn = false }) {
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[13px] text-muted">{label}</p>
+        {Icon && <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${KPI_TONES[tone]}`}><Icon size={16} /></span>}
+      </div>
+      <p className={`tabular mt-2 text-[26px] leading-none font-semibold tracking-tight ${warn ? 'text-red-600' : ''}`}>{value}</p>
+      {hint && <p className="mt-2 text-xs text-muted">{hint}</p>}
+    </>
+  )
+  return LinkEl ? <LinkEl className="card block p-4 transition hover:border-[#cfd2da]">{body}</LinkEl> : <div className="card p-4">{body}</div>
+}
+
+export function Avatar({ name = '', color = '#6a52f5', size = 36 }) {
+  const ini = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
+      style={{ background: color, width: size, height: size, fontSize: size * 0.36 }}
+      aria-hidden="true"
+    >
+      {ini}
+    </span>
+  )
+}
+
+export function SectionTitle({ icon: Icon, children, action }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold">{Icon && <Icon size={16} className="text-muted" />}{children}</h2>
+      {action}
     </div>
   )
 }

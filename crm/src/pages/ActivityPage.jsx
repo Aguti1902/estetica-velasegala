@@ -1,3 +1,4 @@
+import { Activity } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -34,7 +35,7 @@ export default function ActivityPage() {
 
   return (
     <div>
-      <PageHeader title="Actividad" subtitle="Quién ha creado, cambiado o borrado cada registro" />
+      <PageHeader icon={Activity} title="Actividad" subtitle="Quién ha creado, cambiado o borrado cada registro" />
       <select className="input mb-4 max-w-xs" value={table} onChange={(e) => setTable(e.target.value)}>
         <option value="">Todo</option>
         {Object.entries(TABLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -48,7 +49,7 @@ export default function ActivityPage() {
                 <b>{s.staffById[r.actor]?.full_name || 'Sistema'}</b> {ACTIONS[r.action]} · {TABLES[r.table_name] || r.table_name}
                 <span className="block text-xs text-muted">{describe(r)}</span>
               </span>
-              <span className="text-xs text-muted">{fmtDateTime(r.at)}</span>
+              <span className="text-[13px] text-muted">{fmtDateTime(r.at)}</span>
             </div>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { CheckCheck, CheckCircle2, CircleX, FileText, UserX, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Field, Modal, StatusBadge, ErrorBox } from './ui'
@@ -121,15 +122,15 @@ export default function AppointmentModal({ initial, onClose, onSaved, onCharge, 
     <>
       {!isNew && initial.status !== 'cancelled' && !cancelling && (
         <div className="mr-auto flex flex-wrap gap-2">
-          {onCharge && <button type="button" className="btn-primary" disabled={busy} onClick={() => onCharge(initial)}>Cobrar</button>}
-          {onRecord && canSeeHealth && <button type="button" className="btn-ghost" disabled={busy} onClick={() => onRecord(initial)}>Ficha de la visita</button>}
-          {initial.status !== 'completed' && <button type="button" className="btn-ghost" disabled={busy} onClick={() => changeStatus('completed')}>Realizada</button>}
-          {initial.status !== 'no_show' && <button type="button" className="btn-ghost" disabled={busy} onClick={() => changeStatus('no_show')}>No vino</button>}
-          <button type="button" className="btn-danger" disabled={busy} onClick={() => setCancelling(true)}>Cancelar cita</button>
+          {onCharge && <button type="button" className="btn-ghost" disabled={busy} onClick={() => onCharge(initial)}><Wallet size={15} />Cobrar</button>}
+          {onRecord && canSeeHealth && <button type="button" className="btn-ghost" disabled={busy} onClick={() => onRecord(initial)}><FileText size={15} />Ficha</button>}
+          {initial.status !== 'completed' && <button type="button" className="btn-ghost" disabled={busy} onClick={() => changeStatus('completed')}><CheckCircle2 size={15} />Realizada</button>}
+          {initial.status !== 'no_show' && <button type="button" className="btn-ghost" disabled={busy} onClick={() => changeStatus('no_show')}><UserX size={15} />No vino</button>}
+          <button type="button" className="btn-danger" disabled={busy} onClick={() => setCancelling(true)}><CircleX size={15} />Cancelar</button>
         </div>
       )}
-      <button type="button" className="btn-ghost" onClick={onClose}>Cerrar</button>
-      <button type="submit" form="appt-form" className="btn-primary" disabled={busy}>{busy ? 'Guardando…' : isNew ? 'Crear cita' : 'Guardar cambios'}</button>
+      {isNew && <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>}
+      <button type="submit" form="appt-form" className="btn-primary" disabled={busy}>{busy ? 'Guardando…' : isNew ? 'Crear cita' : 'Guardar'}</button>
     </>
   )
 
@@ -141,7 +142,7 @@ export default function AppointmentModal({ initial, onClose, onSaved, onCharge, 
           <span>{SOURCES[initial.source]}</span>
           {initial.confirmation_sent_at && <span>· Confirmación enviada</span>}
           {initial.reminder_sent_at && <span>· Recordatorio {fmtDateTime(initial.reminder_sent_at)}</span>}
-          {initial.client_confirmed_at && <span className="text-emerald-700">· Confirmada por la clienta</span>}
+          {initial.client_confirmed_at && <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCheck size={14} />Confirmada por la clienta</span>}
           {initial.cancel_reason && <span className="text-red-700">· Motivo: {initial.cancel_reason}</span>}
         </div>
       )}
@@ -162,7 +163,7 @@ export default function AppointmentModal({ initial, onClose, onSaved, onCharge, 
         <Field label="Clienta" className="sm:col-span-2">
           <ClientPicker value={client} onChange={setClient} />
           {client && !isNew && (
-            <Link to={`/clientas/${client.id}`} className="mt-1 inline-block text-xs font-semibold text-gold-dark hover:underline">Ver ficha de la clienta →</Link>
+            <Link to={`/clientas/${client.id}`} className="mt-1 inline-block text-xs font-semibold text-accent hover:underline">Ver ficha de la clienta →</Link>
           )}
         </Field>
 

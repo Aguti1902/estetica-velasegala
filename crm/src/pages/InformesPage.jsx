@@ -1,3 +1,4 @@
+import { BarChart3, CalendarCheck2, CalendarX2, Clock3, Euro, FileSpreadsheet, Gauge, Receipt, TrendingUp, UserPlus, UserX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -7,7 +8,7 @@ import { friendlyError } from '../lib/errors'
 import { METHODS, SOURCES, fmtDate, fmtDateTime, fmtMoney, toDateKey } from '../lib/format'
 import { downloadCsv } from '../lib/csv'
 import { occupancy, openMinutes, pct, presetRange } from '../lib/stats'
-import { ErrorBox, PageHeader, Spinner } from '../components/ui'
+import { ErrorBox, Kpi, PageHeader, Spinner } from '../components/ui'
 
 const PRESETS = { mes: 'Este mes', mes_pasado: 'Mes pasado', '30': 'Últimos 30 días', '90': 'Últimos 90 días', trimestre: 'Este trimestre', anio: 'Este año' }
 
@@ -85,6 +86,7 @@ export default function InformesPage() {
   return (
     <div>
       <PageHeader
+        icon={BarChart3}
         title="Informes"
         subtitle={`${s.center?.name || ''} · ${fmtDate(from)} – ${fmtDate(new Date(to.getTime() - 1))}`}
         actions={
@@ -106,18 +108,18 @@ export default function InformesPage() {
       {!stats || !derived ? <Spinner /> : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi label="Ingresos cobrados" value={fmtMoney(stats.revenue)} hint={`Ticket medio ${fmtMoney(derived.ticket)}`} />
-            <Kpi label="Citas" value={stats.appointments} hint={`${stats.completed} realizadas`} />
-            <Kpi label="Ocupación de cabinas" value={`${derived.occupancy} %`} hint={`${Math.round(stats.booked_minutes / 60)} h reservadas`} />
-            <Kpi label="Clientas nuevas" value={stats.new_clients} />
-            <Kpi label="No vinieron" value={`${derived.noShowRate} %`} hint={`${stats.no_show} citas`} warn={derived.noShowRate > 10} />
-            <Kpi label="Canceladas" value={`${derived.cancelRate} %`} hint={`${stats.cancelled} citas`} />
-            <Kpi label="Cobros" value={stats.payments} />
-            <Kpi label="Horas de apertura" value={`${Math.round(derived.open / 60)} h`} hint={`${s.centerRooms.length} cabinas`} />
+            <Kpi label="Ingresos cobrados" value={fmtMoney(stats.revenue)} hint={`Ticket medio ${fmtMoney(derived.ticket)}`} icon={Euro} tone="green" />
+            <Kpi label="Citas" value={stats.appointments} hint={`${stats.completed} realizadas`} icon={CalendarCheck2} />
+            <Kpi label="Ocupación de cabinas" value={`${derived.occupancy} %`} hint={`${Math.round(stats.booked_minutes / 60)} h reservadas`} icon={Gauge} tone="sky" />
+            <Kpi label="Clientas nuevas" value={stats.new_clients} icon={UserPlus} tone="rose" />
+            <Kpi label="No vinieron" value={`${derived.noShowRate} %`} hint={`${stats.no_show} citas`} warn={derived.noShowRate > 10} icon={UserX} tone="amber" />
+            <Kpi label="Canceladas" value={`${derived.cancelRate} %`} hint={`${stats.cancelled} citas`} icon={CalendarX2} tone="slate" />
+            <Kpi label="Cobros" value={stats.payments} icon={Receipt} tone="slate" />
+            <Kpi label="Horas de apertura" value={`${Math.round(derived.open / 60)} h`} hint={`${s.centerRooms.length} cabinas`} icon={Clock3} tone="slate" />
           </div>
 
           <section className="card p-5">
-            <h2 className="mb-4 font-semibold">Ingresos por día</h2>
+            <h2 className="mb-4 flex items-center gap-2 font-semibold"><TrendingUp size={16} className="text-muted" />Ingresos por día</h2>
             <DayBars data={stats.by_day} />
           </section>
 
@@ -131,11 +133,11 @@ export default function InformesPage() {
               <HBars rows={Object.entries(stats.by_method).map(([k, v]) => ({ label: METHODS[k] || k, value: Number(v) }))} format={fmtMoney} />
             </section>
             <section className="card p-5">
-              <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Tratamientos</h2><button className="text-xs font-semibold text-gold-dark hover:underline" onClick={() => exportReport('tratamientos')}>Exportar</button></div>
+              <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Tratamientos</h2><button className="text-xs font-semibold text-accent hover:underline" onClick={() => exportReport('tratamientos')}>Exportar</button></div>
               <Table rows={stats.by_service} cols={[['Tratamiento', (r) => r.name], ['Citas', (r) => r.n, true], ['Facturado', (r) => fmtMoney(r.revenue), true]]} />
             </section>
             <section className="card p-5">
-              <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Profesionales</h2><button className="text-xs font-semibold text-gold-dark hover:underline" onClick={() => exportReport('profesionales')}>Exportar</button></div>
+              <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Profesionales</h2><button className="text-xs font-semibold text-accent hover:underline" onClick={() => exportReport('profesionales')}>Exportar</button></div>
               <Table rows={stats.by_staff} cols={[['Profesional', (r) => r.name], ['Citas', (r) => r.n, true], ['No vino', (r) => r.no_show, true], ['Facturado', (r) => fmtMoney(r.revenue), true]]} />
             </section>
             <section className="card p-5">
@@ -146,7 +148,7 @@ export default function InformesPage() {
               <h2 className="mb-3 font-semibold">Exportar a Excel</h2>
               <div className="flex flex-wrap gap-2">
                 {[['clientas', 'Clientas'], ['inactivas', 'Inactivas'], ['cobros', 'Cobros del periodo'], ['tratamientos', 'Tratamientos'], ['profesionales', 'Profesionales']].map(([k, label]) => (
-                  <button key={k} className="btn-ghost" disabled={Boolean(exporting)} onClick={() => exportReport(k)}>{exporting === k ? 'Preparando…' : label}</button>
+                  <button key={k} className="btn-ghost" disabled={Boolean(exporting)} onClick={() => exportReport(k)}><FileSpreadsheet size={15} />{exporting === k ? 'Preparando…' : label}</button>
                 ))}
               </div>
               <p className="mt-3 text-xs text-muted">Las comisiones se exportan desde la pantalla de Comisiones.</p>
@@ -158,15 +160,6 @@ export default function InformesPage() {
   )
 }
 
-function Kpi({ label, value, hint, warn }) {
-  return (
-    <div className="card p-4">
-      <p className="text-xs tracking-wide text-muted uppercase">{label}</p>
-      <p className={`mt-1 font-display text-2xl font-semibold ${warn ? 'text-red-700' : ''}`}>{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
-    </div>
-  )
-}
 
 function HBars({ rows, format, max }) {
   if (!rows.length) return <p className="text-sm text-muted">Sin datos.</p>
@@ -176,7 +169,7 @@ function HBars({ rows, format, max }) {
       {[...rows].sort((a, b) => b.value - a.value).map((r) => (
         <li key={r.label} className="grid grid-cols-[120px_1fr_auto] items-center gap-3 text-sm">
           <span className="truncate">{r.label}</span>
-          <span className="h-3 rounded-full bg-stone-100"><span className="block h-3 rounded-full bg-gold" style={{ width: `${Math.max(2, (Math.abs(r.value) / top) * 100)}%` }} /></span>
+          <span className="h-2 rounded-full bg-subtle"><span className="block h-2 rounded-full bg-gradient-to-r from-rose to-accent" style={{ width: `${Math.max(2, (Math.abs(r.value) / top) * 100)}%` }} /></span>
           <span className="text-right font-semibold">{format(r.value)}</span>
         </li>
       ))}
@@ -191,7 +184,7 @@ function DayBars({ data }) {
     <div className="flex h-48 items-end gap-1 overflow-x-auto pb-6">
       {data.map((d) => (
         <div key={d.day} className="group relative flex h-full min-w-4 flex-1 flex-col justify-end" title={`${fmtDate(d.day)}: ${fmtMoney(d.revenue)}`}>
-          <div className="rounded-t-md bg-gold transition group-hover:bg-gold-dark" style={{ height: `${Math.max(2, (Number(d.revenue) / max) * 100)}%` }} />
+          <div className="rounded-t-[5px] bg-gradient-to-t from-accent to-[#9d8cff] opacity-85 transition group-hover:opacity-100" style={{ height: `${Math.max(2, (Number(d.revenue) / max) * 100)}%` }} />
           <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[10px] text-muted">{Number(d.day.slice(8))}</span>
         </div>
       ))}
@@ -203,7 +196,7 @@ function Table({ rows, cols }) {
   if (!rows.length) return <p className="text-sm text-muted">Sin datos.</p>
   return (
     <table className="w-full text-sm">
-      <thead className="text-left text-xs tracking-wide text-muted uppercase"><tr>{cols.map(([h, , right]) => <th key={h} className={`pb-2 ${right ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+      <thead className="text-left text-xs text-muted"><tr>{cols.map(([h, , right]) => <th key={h} className={`pb-2 ${right ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-line">{cols.map(([h, fn, right]) => <td key={h} className={`py-2 ${right ? 'text-right' : ''}`}>{fn(r)}</td>)}</tr>)}</tbody>
     </table>
   )

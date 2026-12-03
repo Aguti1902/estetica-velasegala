@@ -1,3 +1,5 @@
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, Download, Euro, Gift, Landmark, LockKeyhole, Plus, Receipt, Smartphone, Wallet, CircleDollarSign } from 'lucide-react'
+const METHOD_ICONS = { tarjeta: CreditCard, efectivo: Banknote, bizum: Smartphone, transferencia: Landmark, tarjeta_regalo: Gift, otro: CircleDollarSign }
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -6,7 +8,7 @@ import { friendlyError } from '../lib/errors'
 import { METHODS, addMinutes, fmtDateTime, fmtMoney, fmtTime, startOfDay, toDateKey } from '../lib/format'
 import { downloadCsv } from '../lib/csv'
 import PaymentModal from '../components/PaymentModal'
-import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/ui'
+import { Empty, ErrorBox, Field, Kpi, Modal, Notice, PageHeader, Spinner } from '../components/ui'
 
 export default function CajaPage() {
   const s = useSettings()
@@ -60,39 +62,40 @@ export default function CajaPage() {
   return (
     <div>
       <PageHeader
+        icon={Wallet}
         title="Caja"
         subtitle={new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' }).format(day)}
         actions={
           <>
-            <button className="btn-ghost" onClick={() => setDay((d) => startOfDay(addMinutes(d, -22 * 60)))}>‹</button>
-            <input type="date" className="input w-auto" value={toDateKey(day)} onChange={(e) => e.target.value && setDay(startOfDay(new Date(`${e.target.value}T12:00`)))} />
-            <button className="btn-ghost" onClick={() => setDay((d) => startOfDay(addMinutes(d, 26 * 60)))}>›</button>
-            {rows?.length > 0 && <button className="btn-ghost" onClick={exportCsv}>Exportar</button>}
-            {!closing && <button className="btn-ghost" onClick={() => setClosingOpen(true)}>Cerrar caja</button>}
-            {!closing && isToday && <button className="btn-primary" onClick={() => setCharging(true)}>+ Nuevo cobro</button>}
+            <button className="btn-ghost w-9 px-0" aria-label="Día anterior" onClick={() => setDay((d) => startOfDay(addMinutes(d, -22 * 60)))}><ChevronLeft size={17} /></button>
+            <input type="date" className="input h-9 w-auto py-0" value={toDateKey(day)} onChange={(e) => e.target.value && setDay(startOfDay(new Date(`${e.target.value}T12:00`)))} />
+            <button className="btn-ghost w-9 px-0" aria-label="Día siguiente" onClick={() => setDay((d) => startOfDay(addMinutes(d, 26 * 60)))}><ChevronRight size={17} /></button>
+            {rows?.length > 0 && <button className="btn-ghost" onClick={exportCsv}><Download size={15} />Exportar</button>}
+            {!closing && <button className="btn-ghost" onClick={() => setClosingOpen(true)}><LockKeyhole size={15} />Cerrar caja</button>}
+            {!closing && isToday && <button className="btn-primary" onClick={() => setCharging(true)}><Plus size={16} />Nuevo cobro</button>}
           </>
         }
       />
       <ErrorBox error={error} />
       {closing && (
-        <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <div className="mb-4"><Notice tone="ok" icon={LockKeyhole}>
           Caja cerrada por {closing.closer?.full_name || '—'} el {fmtDateTime(closing.closed_at)}. Efectivo esperado {fmtMoney(closing.expected_cash)}, contado {fmtMoney(closing.counted_cash)}
           {closing.counted_cash != null && Number(closing.counted_cash) !== Number(closing.expected_cash) && <b> · descuadre {fmtMoney(Number(closing.counted_cash) - Number(closing.expected_cash))}</b>}.
           {closing.notes ? ` Nota: ${closing.notes}` : ''}
-        </p>
+        </Notice></div>
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
-        <div className="card col-span-2 p-4"><p className="text-xs tracking-wide text-muted uppercase">Total del día</p><p className="mt-1 font-display text-3xl font-semibold">{fmtMoney(totals.total)}</p></div>
+        <div className="col-span-2"><Kpi label="Total del día" value={fmtMoney(totals.total)} icon={Euro} tone="green" hint={`${rows?.length || 0} cobros`} /></div>
         {Object.entries(METHODS).filter(([k]) => totals[k]).map(([k, v]) => (
-          <div key={k} className="card p-4"><p className="text-xs tracking-wide text-muted uppercase">{v}</p><p className="mt-1 text-xl font-semibold">{fmtMoney(totals[k])}</p></div>
+          <Kpi key={k} label={v} value={fmtMoney(totals[k])} icon={METHOD_ICONS[k]} tone="slate" />
         ))}
       </div>
 
-      {!rows ? <Spinner /> : rows.length === 0 ? <Empty title="Sin cobros este día" /> : (
+      {!rows ? <Spinner /> : rows.length === 0 ? <Empty icon={Receipt} title="Sin cobros este día" /> : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-cream text-left text-xs tracking-wide text-muted uppercase">
+            <thead className="bg-subtle text-left text-xs text-muted">
               <tr><th className="px-4 py-3">Hora</th><th className="px-4 py-3">Clienta</th><th className="px-4 py-3">Concepto</th><th className="px-4 py-3">Forma</th><th className="px-4 py-3">Cobró</th><th className="px-4 py-3 text-right">Importe</th>{isAdmin && !closing && <th />}</tr>
             </thead>
             <tbody>
@@ -145,7 +148,7 @@ function CloseModal({ day, totals, onClose, onDone }) {
         <Field label="Efectivo contado (€)"><input className="input" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} /></Field>
         {Number.isFinite(diff) && diff !== 0 && <p className={`text-sm font-semibold ${diff < 0 ? 'text-red-700' : 'text-amber-700'}`}>Descuadre: {fmtMoney(diff)}</p>}
         <Field label="Nota"><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-        <p className="text-xs text-muted">Después de cerrar, los cobros de este día ya no se pueden cambiar.</p>
+        <p className="text-[13px] text-muted">Después de cerrar, los cobros de este día ya no se pueden cambiar.</p>
         <ErrorBox error={error} />
       </form>
     </Modal>

@@ -1,9 +1,10 @@
+import { Search, UserPlus, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { saveClient, searchClients } from '../lib/data'
 import { friendlyError } from '../lib/errors'
 import { SOURCES, fmtDate, normalizePhone } from '../lib/format'
-import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/ui'
+import { Avatar, Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/ui'
 import CategoryBadge from '../components/CategoryBadge'
 import { useSettings } from '../lib/settings'
 
@@ -26,12 +27,13 @@ export default function ClientsPage() {
   return (
     <div>
       <PageHeader
+        icon={Users}
         title="Clientas"
         subtitle="Busca por nombre, teléfono o email"
-        actions={<button className="btn-primary" onClick={() => setCreating(true)}>+ Nueva clienta</button>}
+        actions={<button className="btn-primary" onClick={() => setCreating(true)}><UserPlus size={16} />Nueva clienta</button>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
-        <input className="input max-w-md" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <div className="relative w-full max-w-md"><Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" /><input className="input pl-9" placeholder="Buscar clienta…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
         {s.categories.length > 0 && (
           <select className="input w-auto" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">Todas las categorías</option>
@@ -44,17 +46,17 @@ export default function ClientsPage() {
       </div>
       <ErrorBox error={error} />
       {!rows ? <Spinner /> : rows.length === 0 ? (
-        <Empty title={q ? 'No hay clientas con esa búsqueda' : 'Todavía no hay clientas'} />
+        <Empty icon={Users} title={q ? 'No hay clientas con esa búsqueda' : 'Todavía no hay clientas'} />
       ) : (
         <div className="card overflow-hidden">
           <table className="w-full text-sm">
-            <thead className="bg-cream text-left text-xs tracking-wide text-muted uppercase">
+            <thead className="bg-subtle text-left text-xs text-muted">
               <tr><th className="px-4 py-3">Nombre</th><th className="px-4 py-3">Teléfono</th><th className="hidden px-4 py-3 md:table-cell">Email</th><th className="hidden px-4 py-3 md:table-cell">Origen</th><th className="hidden px-4 py-3 lg:table-cell">Última visita</th></tr>
             </thead>
             <tbody>
               {rows.filter((c) => !categoryId || c.category_id === categoryId).map((c) => (
-                <tr key={c.id} className="border-t border-line hover:bg-cream/60">
-                  <td className="px-4 py-3"><span className="flex flex-wrap items-center gap-2"><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link><CategoryBadge small category={s.categoriesById[c.category_id]} /></span></td>
+                <tr key={c.id} className="border-t border-line hover:bg-subtle/60">
+                  <td className="px-4 py-3"><span className="flex flex-wrap items-center gap-3"><Avatar name={c.full_name} color={s.categoriesById[c.category_id]?.color || '#9aa0b2'} size={30} /><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link><CategoryBadge small category={s.categoriesById[c.category_id]} /></span></td>
                   <td className="px-4 py-3">{c.phone || '—'}</td>
                   <td className="hidden px-4 py-3 md:table-cell">{c.email || '—'}</td>
                   <td className="hidden px-4 py-3 md:table-cell">{SOURCES[c.source]}</td>

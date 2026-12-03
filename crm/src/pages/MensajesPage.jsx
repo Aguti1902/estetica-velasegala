@@ -1,3 +1,4 @@
+import { BellRing, Cake, CalendarClock, CheckCheck, ClipboardList, FileText, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, Send, Sparkles, UserRoundX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -11,20 +12,16 @@ import { friendlyError } from '../lib/errors'
 import { addMinutes, fmtDate, fmtDateTime, fmtTime, startOfDay } from '../lib/format'
 import { fillTemplate, isBirthday, varsFor, waLink } from '../lib/messages'
 import CategoryBadge from '../components/CategoryBadge'
-import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/ui'
+import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Tabs } from '../components/ui'
 
 export default function MensajesPage() {
   const { isAdmin } = useAuth()
   const [tab, setTab] = useState('hoy')
-  const TABS = [['hoy', 'Recordatorios de hoy'], ['bandeja', 'Conversaciones'], ['campana', 'Campañas'], ...(isAdmin ? [['plantillas', 'Plantillas']] : [])]
+  const TABS = [['hoy', 'Recordatorios de hoy', BellRing], ['bandeja', 'Conversaciones', MessagesSquare], ['campana', 'Campañas', Megaphone], ...(isAdmin ? [['plantillas', 'Plantillas', FileText]] : [])]
   return (
     <div>
-      <PageHeader title="WhatsApp" subtitle="Recordatorios, conversaciones, campañas y plantillas" />
-      <div className="mb-5 flex flex-wrap gap-2">
-        {TABS.map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? 'bg-ink text-white' : 'bg-white text-muted ring-1 ring-line hover:text-ink'}`}>{label}</button>
-        ))}
-      </div>
+      <PageHeader icon={MessageCircle} title="WhatsApp" subtitle="Recordatorios, conversaciones, campañas y plantillas" />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'hoy' && <TodayTab />}
       {tab === 'bandeja' && <InboxTab />}
       {tab === 'campana' && <CampaignTab />}
@@ -79,6 +76,7 @@ function TodayTab() {
 
   const sections = [
     {
+      icon: CalendarClock,
       title: 'Recordatorio de las citas de mañana',
       hint: 'Con WhatsApp conectado, salen solos (con botones de confirmar). Aquí ves si ya se han enviado.',
       items: data.tomorrow.map((a) => ({
@@ -88,19 +86,23 @@ function TodayTab() {
       })),
     },
     {
+      icon: ClipboardList,
       title: 'Indicaciones antes del tratamiento (citas de mañana)',
       hint: 'Solo tratamientos con indicaciones previas (Ajustes → Tratamientos).',
       items: data.tomorrow.filter((a) => a.service?.pre_instructions).map((a) => apptItem('pre', a, { indicaciones: a.service.pre_instructions })),
     },
     {
+      icon: Sparkles,
       title: 'Indicaciones después del tratamiento (realizadas hoy)',
       items: data.doneToday.filter((a) => a.service?.post_instructions).map((a) => apptItem('post', a, { indicaciones: a.service.post_instructions })),
     },
     {
+      icon: HeartHandshake,
       title: `Seguimiento (visitas de hace ${s.crmSettings.followup_days} días)`,
       items: data.followUp.map((a) => apptItem('followup', a)),
     },
     {
+      icon: Cake,
       title: 'Cumpleaños de hoy',
       items: data.birthdays.map((c) => ({
         key: `birthday:${c.id}`, kind: 'birthday', clientId: c.id, name: c.full_name, phone: c.phone, detail: '',
@@ -108,6 +110,7 @@ function TodayTab() {
       })),
     },
     {
+      icon: UserRoundX,
       title: `Reactivación (sin venir más de ${s.crmSettings.inactive_days} días y sin cita)`,
       hint: 'Solo clientas que han aceptado recibir promociones.',
       items: data.inactive.slice(0, 30).map((c) => ({
@@ -131,7 +134,7 @@ function TodayTab() {
       <ErrorBox error={error} />
       {sections.map((sec) => (
         <section key={sec.title} className="card p-5">
-          <h2 className="font-semibold">{sec.title} <span className="text-muted">({sec.items.length})</span></h2>
+          <h2 className="flex items-center gap-2.5 font-semibold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent"><sec.icon size={15} /></span>{sec.title}<span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-muted">{sec.items.length}</span></h2>
           {sec.hint && <p className="mb-2 text-xs text-muted">{sec.hint}</p>}
           {sec.items.length === 0 ? <p className="mt-2 text-sm text-muted">Nada pendiente.</p> : (
             <ul className="mt-2 divide-y divide-line">
@@ -145,10 +148,10 @@ function TodayTab() {
                       {it.confirmed && <span className="ml-2 text-xs font-semibold text-emerald-700">Ha confirmado</span>}
                       <p className="mt-1 whitespace-pre-line text-muted">{it.text}</p>
                     </div>
-                    {!it.phone ? <span className="text-xs text-muted">Sin teléfono</span> : done ? (
-                      <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Enviado</span>
+                    {!it.phone ? <span className="text-[13px] text-muted">Sin teléfono</span> : done ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700"><CheckCheck size={14} />Enviado</span>
                     ) : (
-                      <button className="btn-ghost" onClick={() => sendManual(it)}>Enviar por WhatsApp</button>
+                      <button className="btn-ghost" onClick={() => sendManual(it)}><Send size={15} />Enviar por WhatsApp</button>
                     )}
                   </li>
                 )
@@ -199,12 +202,12 @@ function InboxTab() {
   }
 
   if (!rows) return error ? <ErrorBox error={error} /> : <Spinner />
-  if (threads.length === 0) return <Empty title="Todavía no hay conversaciones">Aparecerán aquí cuando WhatsApp esté conectado.</Empty>
+  if (threads.length === 0) return <Empty icon={MessagesSquare} title="Todavía no hay conversaciones">Aparecerán aquí cuando WhatsApp esté conectado.</Empty>
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <div className="card max-h-[70vh] divide-y divide-line overflow-y-auto">
         {threads.map((t) => (
-          <button key={t.key} onClick={() => setSelected(t.key)} className={`block w-full px-4 py-3 text-left text-sm hover:bg-cream/60 ${selected === t.key ? 'bg-cream' : ''}`}>
+          <button key={t.key} onClick={() => setSelected(t.key)} className={`block w-full px-4 py-3 text-left text-sm hover:bg-subtle/60 ${selected === t.key ? 'bg-subtle' : ''}`}>
             <span className="flex items-center justify-between gap-2">
               <b className="truncate">{t.client?.full_name || t.phone}</b>
               {t.unanswered && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" title="Sin responder" />}
@@ -220,13 +223,13 @@ function InboxTab() {
             <div className="mb-3 flex items-center justify-between border-b border-line pb-3">
               <div>
                 <p className="font-semibold">{thread.client ? <Link to={`/clientas/${thread.client.id}`} className="hover:underline">{thread.client.full_name}</Link> : 'Número sin ficha'}</p>
-                <p className="text-xs text-muted">{thread.phone}</p>
+                <p className="text-[13px] text-muted">{thread.phone}</p>
               </div>
               {thread.phone && <a className="btn-ghost" href={waLink(thread.phone, '')} target="_blank" rel="noreferrer">Abrir en WhatsApp</a>}
             </div>
             <ul className="flex flex-1 flex-col-reverse gap-2 overflow-y-auto">
               {thread.messages.map((m) => (
-                <li key={m.id} className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? 'ml-auto bg-emerald-50' : 'bg-cream'}`}>
+                <li key={m.id} className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? 'ml-auto bg-emerald-50' : 'bg-subtle'}`}>
                   <p className="whitespace-pre-line">{m.body}</p>
                   <p className="mt-1 text-[11px] text-muted">{fmtDateTime(m.created_at)}{m.status === 'failed' ? ` · error: ${m.error}` : ''}</p>
                 </li>
@@ -235,7 +238,7 @@ function InboxTab() {
             {thread.client ? (
               <form onSubmit={reply} className="mt-3 flex gap-2 border-t border-line pt-3">
                 <input className="input" placeholder="Escribe una respuesta…" value={text} onChange={(e) => setText(e.target.value)} />
-                <button className="btn-primary" disabled={busy || !text.trim()}>Enviar</button>
+                <button className="btn-primary" disabled={busy || !text.trim()}><Send size={15} />Enviar</button>
               </form>
             ) : <p className="mt-3 text-xs text-muted">Este número no está en las clientas. Créala para poder responder desde aquí.</p>}
             <div className="mt-2"><ErrorBox error={error} /></div>
@@ -311,8 +314,8 @@ function CampaignTab() {
           {list.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
               <span className="flex items-center gap-2"><Link to={`/clientas/${c.id}`} className="font-semibold hover:underline">{c.full_name}</Link><CategoryBadge small category={s.categoriesById[c.category_id]} /></span>
-              {sent.has(c.id) ? <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Enviado</span>
-                : <button className="btn-ghost" disabled={!body.trim()} onClick={() => send(c)}>Enviar por WhatsApp</button>}
+              {sent.has(c.id) ? <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700"><CheckCheck size={14} />Enviado</span>
+                : <button className="btn-ghost" disabled={!body.trim()} onClick={() => send(c)}><Send size={15} />Enviar por WhatsApp</button>}
             </div>
           ))}
         </div>
@@ -330,7 +333,7 @@ function TemplatesTab() {
       <p className="text-sm text-muted">Variables: {'{nombre} {tratamiento} {centro} {dia} {hora} {indicaciones}'}. La confirmación y el recordatorio automáticos usan las plantillas aprobadas por Meta.</p>
       <div className="card divide-y divide-line">
         {s.templates.map((t) => (
-          <button key={t.id} onClick={() => setEditing(t)} className="block w-full px-5 py-3.5 text-left hover:bg-cream/60">
+          <button key={t.id} onClick={() => setEditing(t)} className="block w-full px-5 py-3.5 text-left hover:bg-subtle/60">
             <span className={`font-semibold ${t.active ? '' : 'text-muted line-through'}`}>{t.name}</span>
             <span className="mt-0.5 block text-sm text-muted">{t.body}</span>
           </button>

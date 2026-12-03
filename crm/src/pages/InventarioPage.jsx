@@ -1,3 +1,4 @@
+import { Boxes, Download, Plus, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -35,23 +36,24 @@ export default function InventarioPage() {
   return (
     <div>
       <PageHeader
+        icon={Boxes}
         title="Inventario"
         subtitle={`${s.products.length} productos · ${low} con stock bajo${isAdmin ? ` · valor en almacén ${fmtMoney(value)}` : ''}`}
         actions={
           <>
-            <button className="btn-ghost" onClick={exportCsv}>Exportar a Excel</button>
-            {isAdmin && <button className="btn-primary" onClick={() => setEditing({})}>+ Nuevo producto</button>}
+            <button className="btn-ghost" onClick={exportCsv}><Download size={15} />Exportar a Excel</button>
+            {isAdmin && <button className="btn-primary" onClick={() => setEditing({})}><Plus size={16} />Nuevo producto</button>}
           </>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
-        <input className="input max-w-sm" placeholder="Buscar producto…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="relative w-full max-w-sm"><Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" /><input className="input pl-9" placeholder="Buscar producto…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <label className="inline-flex items-center gap-2 text-sm text-muted"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Solo stock bajo</label>
       </div>
-      {rows.length === 0 ? <Empty title="No hay productos">{isAdmin ? 'Crea los productos de cabina y de venta.' : ''}</Empty> : (
+      {rows.length === 0 ? <Empty icon={Boxes} title="No hay productos">{isAdmin ? 'Crea los productos de cabina y de venta.' : ''}</Empty> : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-cream text-left text-xs tracking-wide text-muted uppercase">
+            <thead className="bg-subtle text-left text-xs text-muted">
               <tr><th className="px-4 py-3">Producto</th><th className="px-4 py-3">Categoría</th><th className="px-4 py-3 text-right">Stock</th><th className="px-4 py-3 text-right">PVP</th><th /></tr>
             </thead>
             <tbody>
@@ -59,13 +61,13 @@ export default function InventarioPage() {
                 const isLow = Number(p.stock) <= Number(p.min_stock)
                 return (
                   <tr key={p.id} className={`border-t border-line ${p.active ? '' : 'opacity-50'}`}>
-                    <td className="px-4 py-2.5"><b>{p.name}</b>{p.sku && <span className="text-muted"> · {p.sku}</span>}{p.for_sale && <span className="ml-2 rounded-full bg-cream px-2 py-0.5 text-[11px] font-semibold">Venta</span>}</td>
+                    <td className="px-4 py-2.5"><b>{p.name}</b>{p.sku && <span className="text-muted"> · {p.sku}</span>}{p.for_sale && <span className="ml-2 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold">Venta</span>}</td>
                     <td className="px-4 py-2.5">{p.category}</td>
-                    <td className={`px-4 py-2.5 text-right font-semibold ${isLow ? 'text-red-700' : ''}`}>{Number(p.stock)} {p.unit}{isLow && <span className="block text-[11px] font-normal">mínimo {Number(p.min_stock)}</span>}</td>
+                    <td className={`px-4 py-2.5 text-right font-semibold ${isLow ? 'text-red-700' : ''}`}>{Number(p.stock)} {p.unit}{isLow && <span className="mt-0.5 flex items-center justify-end gap-1 text-[11px] font-normal"><TriangleAlert size={11} />mínimo {Number(p.min_stock)}</span>}</td>
                     <td className="px-4 py-2.5 text-right">{fmtMoney(p.sale_price)}</td>
                     <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                      <button className="text-xs font-semibold text-gold-dark hover:underline" onClick={() => setMoving(p)}>Movimientos</button>
-                      {isAdmin && <button className="ml-3 text-xs font-semibold text-gold-dark hover:underline" onClick={() => setEditing(p)}>Editar</button>}
+                      <button className="text-xs font-semibold text-accent hover:underline" onClick={() => setMoving(p)}>Movimientos</button>
+                      {isAdmin && <button className="ml-3 text-xs font-semibold text-accent hover:underline" onClick={() => setEditing(p)}>Editar</button>}
                     </td>
                   </tr>
                 )
@@ -155,7 +157,7 @@ function MovesModal({ product, onClose }) {
   const current = s.productsById[product.id] || product
   return (
     <Modal title={`${product.name} · stock ${Number(current.stock)} ${product.unit}`} onClose={onClose} wide>
-      <form onSubmit={submit} className="mb-5 grid gap-3 rounded-xl bg-cream p-4 sm:grid-cols-[1fr_120px_1fr_auto] sm:items-end">
+      <form onSubmit={submit} className="mb-5 grid gap-3 rounded-xl bg-subtle p-4 sm:grid-cols-[1fr_120px_1fr_auto] sm:items-end">
         <Field label="Movimiento">
           <select className="input" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })}>
             {Object.entries(REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

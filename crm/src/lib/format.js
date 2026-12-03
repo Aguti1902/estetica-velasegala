@@ -1,9 +1,9 @@
 export const STATUSES = {
-  pending:   { label: 'Pendiente',   cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-  confirmed: { label: 'Confirmada',  cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  completed: { label: 'Realizada',   cls: 'bg-teal-50 text-teal-800 border-teal-200' },
-  no_show:   { label: 'No vino',     cls: 'bg-orange-50 text-orange-800 border-orange-200' },
-  cancelled: { label: 'Cancelada',   cls: 'bg-red-50 text-red-700 border-red-200' },
+  pending:   { label: 'Pendiente',   cls: 'bg-amber-50 text-amber-800 border-amber-200/70' },
+  confirmed: { label: 'Confirmada',  cls: 'bg-emerald-50 text-emerald-800 border-emerald-200/70' },
+  completed: { label: 'Realizada',   cls: 'bg-sky-50 text-sky-800 border-sky-200/70' },
+  no_show:   { label: 'No vino',     cls: 'bg-orange-50 text-orange-800 border-orange-200/70' },
+  cancelled: { label: 'Cancelada',   cls: 'bg-red-50 text-red-700 border-red-200/70' },
 }
 
 export const SOURCES = {
