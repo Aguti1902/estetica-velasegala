@@ -1,10 +1,10 @@
-import { CalendarClock, CalendarPlus, CalendarX2, CheckCircle2, ChevronLeft, Euro, FilePlus2, HeartPulse, History, Images, Mail, MessageCircle, Phone, Plus, Receipt, Ticket, UserRound, Wallet } from 'lucide-react'
+import { CalendarClock, CalendarPlus, CalendarX2, CheckCircle2, ChevronLeft, Euro, FilePlus2, HeartPulse, History, Images, Mail, MessageCircle, Phone, Plus, Receipt, ReceiptText, StickyNote, Ticket, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import {
-  deletePhoto, loadClient, loadClientAppointments, loadClientPackages, loadHealth, loadMessages, loadPayments,
+  deletePhoto, loadClient, loadClientAppointments, loadClientTickets, loadClientPackages, loadHealth, loadMessages, loadPayments,
   loadPhotos, loadRecords, saveClient, saveHealth, saveRow, sellPackage, undoPackageUse,
 } from '../lib/data'
 import { friendlyError } from '../lib/errors'
@@ -12,6 +12,8 @@ import { METHODS, SOURCES, fmtDate, fmtDateTime, fmtMoney, normalizePhone } from
 import { waLink } from '../lib/messages'
 import AppointmentModal from '../components/AppointmentModal'
 import PaymentModal from '../components/PaymentModal'
+import TicketModal from '../components/TicketModal'
+import { NotesTab, TicketsTab } from '../components/ClientTickets'
 import RecordModal from '../components/RecordModal'
 import CategoryBadge from '../components/CategoryBadge'
 import { Avatar, Empty, ErrorBox, Field, Kpi, Modal, Spinner, StatusBadge, Tabs } from '../components/ui'
@@ -20,9 +22,11 @@ export default function ClientDetailPage() {
   const { id } = useParams()
   const { canSeeHealth } = useAuth()
   const s = useSettings()
-  const [tab, setTab] = useState('resumen')
+  const [tab, setTab] = useState('tickets')
   const [client, setClient] = useState(null)
   const [appts, setAppts] = useState([])
+  const [tickets, setTickets] = useState([])
+  const [ticketFor, setTicketFor] = useState(null)
   const [error, setError] = useState('')
   const [booking, setBooking] = useState(null)
   const [charging, setCharging] = useState(null)
@@ -32,8 +36,8 @@ export default function ClientDetailPage() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([loadClient(id), loadClientAppointments(id)])
-      .then(([c, a]) => { if (!cancelled) { setClient(c); setAppts(a) } })
+    Promise.all([loadClient(id), loadClientAppointments(id), loadClientTickets(id)])
+      .then(([c, a, t]) => { if (!cancelled) { setClient(c); setAppts(a); setTickets(t) } })
       .catch((e) => { if (!cancelled) setError(friendlyError(e)) })
     return () => { cancelled = true }
   }, [id, version])
@@ -43,16 +47,18 @@ export default function ClientDetailPage() {
     return {
       done: done.length,
       noShows: appts.filter((a) => a.status === 'no_show').length,
-      spent: done.reduce((t, a) => t + Number(a.price || 0), 0),
+      spent: tickets.filter((t) => t.status === 'valido').reduce((x, t) => x + Number(t.total), 0),
       upcoming: appts.filter((a) => new Date(a.starts_at) > new Date() && ['confirmed', 'pending'].includes(a.status)).reverse(),
     }
-  }, [appts])
+  }, [appts, tickets])
 
   if (error && !client) return <ErrorBox error={error} />
   if (!client) return <Spinner />
 
   const TABS = [
-    ['resumen', 'Resumen', UserRound],
+    ['tickets', `Tickets${tickets.length ? ` (${tickets.length})` : ''}`, ReceiptText],
+    ['notas', 'Anotaciones', StickyNote],
+    ['resumen', 'Datos y citas', UserRound],
     ...(canSeeHealth ? [['expediente', 'Expediente y fotos', Images], ['salud', 'Salud', HeartPulse]] : []),
     ['bonos', 'Bonos', Ticket],
     ['pagos', 'Pagos', Receipt],
@@ -76,20 +82,22 @@ export default function ClientDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {client.phone && <a className="btn-ghost" href={waLink(client.phone, '')} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp</a>}
-          <button className="btn-ghost" onClick={() => setCharging({})}><Wallet size={16} />Cobrar</button>
-          <button className="btn-primary" onClick={() => setBooking({ starts_at: new Date().toISOString(), client })}><Plus size={16} />Nueva cita</button>
+          <button className="btn-ghost" onClick={() => setBooking({ starts_at: new Date().toISOString(), client })}><CalendarPlus size={16} />Nueva cita</button>
+          <button className="btn-primary" onClick={() => setTicketFor({})}><Plus size={16} />Nuevo ticket</button>
         </div>
       </div>
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi label="Visitas realizadas" value={stats.done} icon={CheckCircle2} />
         <Kpi label="Próximas citas" value={stats.upcoming.length} icon={CalendarClock} tone="sky" />
         <Kpi label="No vino" value={stats.noShows} icon={CalendarX2} tone="amber" />
-        <Kpi label="Gastado en citas" value={fmtMoney(stats.spent)} icon={Euro} tone="green" />
+        <Kpi label="Gastado en total" value={fmtMoney(stats.spent)} icon={Euro} tone="green" />
       </div>
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       <ErrorBox error={error} />
 
+      {tab === 'tickets' && <TicketsTab tickets={tickets} onNew={() => setTicketFor({})} onChanged={reload} />}
+      {tab === 'notas' && <NotesTab clientId={client.id} />}
       {tab === 'resumen' && (
         <div className="grid gap-6 lg:grid-cols-2">
           <ClientForm client={client} onSaved={setClient} />
@@ -124,12 +132,21 @@ export default function ClientDetailPage() {
           initial={booking}
           onClose={() => setBooking(null)}
           onSaved={(_s, opts) => { setBooking(null); if (opts?.warning) setError(opts.warning); reload() }}
-          onCharge={(a) => { setBooking(null); setCharging({ appointment: { ...a, client } }) }}
+          onCharge={(a) => { setBooking(null); setTicketFor({ appointment: { ...a, client } }) }}
           onRecord={(a) => { setBooking(null); setRecording({ appointment: { ...a, client } }) }}
         />
       )}
+      {ticketFor && (
+        <TicketModal
+          client={client}
+          appointment={ticketFor.appointment}
+          onClose={() => setTicketFor(null)}
+          onSaved={() => { reload(); setTab('tickets') }}
+          onUseBono={ticketFor.appointment ? () => { setCharging({ appointment: ticketFor.appointment }); setTicketFor(null) } : undefined}
+        />
+      )}
       {charging && (
-        <PaymentModal appointment={charging.appointment} client={client} onClose={() => setCharging(null)} onDone={() => { setCharging(null); reload() }} />
+        <PaymentModal appointment={charging.appointment} initialMode={charging.appointment ? 'bono' : undefined} client={client} onClose={() => setCharging(null)} onDone={() => { setCharging(null); reload() }} />
       )}
       {recording && (
         <RecordModal

@@ -293,3 +293,43 @@ export const loadStats = async ({ from, to, centerId }) =>
 
 export const loadWaitlist = async () =>
   ok(await supabase.from('waitlist').select('*, client:clients(id, full_name, phone), service:services(name)').eq('status', 'waiting').order('created_at'))
+
+// ── Tickets ─────────────────────────────────
+const TICKET_SELECT = '*, lines:ticket_lines(*, staff:staff(full_name), gift_card:gift_cards(*)), payments(id, amount, method, paid_at, gift_card:gift_cards(code)), client:clients(id, full_name, phone), author:staff!tickets_created_by_fkey(full_name)'
+
+export const createTicket = async (payload) => ok(await supabase.rpc('create_ticket', { p: payload }))
+export const payTicket = async (ticketId, payment) => ok(await supabase.rpc('ticket_add_payment', { p_ticket: ticketId, p_pay: payment }))
+export const voidTicket = async (ticketId, reason) => ok(await supabase.rpc('void_ticket', { p_ticket: ticketId, p_reason: reason }))
+export const saveTicketNotes = async (id, notes) => ok(await supabase.from('tickets').update({ notes }).eq('id', id).select('id').single())
+
+export const loadTicket = async (id) => ok(await supabase.from('tickets').select(TICKET_SELECT).eq('id', id).single())
+
+export const loadClientTickets = async (clientId) =>
+  ok(await supabase.from('tickets').select(TICKET_SELECT).eq('client_id', clientId).order('created_at', { ascending: false }).limit(200))
+
+// ── Anotaciones ─────────────────────────────
+export const loadNotes = async (clientId) =>
+  ok(await supabase.from('client_notes').select('*, author:staff(full_name)').eq('client_id', clientId)
+    .order('pinned', { ascending: false }).order('created_at', { ascending: false }))
+export const saveNote = (row) => saveRow('client_notes', row)
+export const deleteNote = (id) => deleteRow('client_notes', id)
+
+// ── Tarjetas regalo ─────────────────────────
+const GIFT_SELECT = '*, buyer:clients!gift_cards_buyer_client_id_fkey(id, full_name)'
+
+export const findGiftCard = async (code) =>
+  ok(await supabase.from('gift_cards').select(GIFT_SELECT).eq('code', code).maybeSingle())
+
+export const loadGiftCards = async ({ q, status } = {}) => {
+  let query = supabase.from('gift_cards').select(GIFT_SELECT).order('issued_at', { ascending: false }).limit(300)
+  if (status && status !== 'todas' && status !== 'caducada') query = query.eq('status', status)
+  if (status === 'caducada') query = query.eq('status', 'activa').lt('expires_at', new Date().toISOString().slice(0, 10))
+  const term = q?.trim().replace(/[%,()]/g, ' ')
+  if (term) query = query.or(`code.ilike.%${term.replace(/\s/g, '')}%,beneficiary_name.ilike.%${term}%`)
+  return ok(await query)
+}
+
+export const loadGiftCardMoves = async (cardId) =>
+  ok(await supabase.from('gift_card_moves').select('*, ticket:tickets(number)').eq('gift_card_id', cardId).order('created_at', { ascending: false }))
+
+export const updateGiftCard = async (id, changes) => ok(await supabase.from('gift_cards').update(changes).eq('id', id).select(GIFT_SELECT).single())

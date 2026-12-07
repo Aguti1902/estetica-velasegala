@@ -13,6 +13,7 @@ import SettingsPage from './pages/SettingsPage'
 import ActivityPage from './pages/ActivityPage'
 import InicioPage from './pages/InicioPage'
 import CajaPage from './pages/CajaPage'
+import GiftCardsPage from './pages/GiftCardsPage'
 import ComisionesPage from './pages/ComisionesPage'
 import InventarioPage from './pages/InventarioPage'
 import MensajesPage from './pages/MensajesPage'
@@ -61,6 +62,7 @@ function Gate() {
           <Route path="/inicio" element={<InicioPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/caja" element={<CajaPage />} />
+          <Route path="/tarjetas-regalo" element={<GiftCardsPage />} />
           <Route path="/mensajes" element={<MensajesPage />} />
           <Route path="/comisiones" element={<ComisionesPage />} />
           <Route path="/inventario" element={<InventarioPage />} />

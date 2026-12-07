@@ -14,7 +14,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide = false
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
-        className={`w-full overflow-hidden rounded-2xl border border-line bg-white shadow-2xl shadow-black/15 ${wide ? 'max-w-3xl' : 'max-w-xl'}`}
+        className={`w-full overflow-hidden rounded-2xl border border-line bg-white shadow-2xl shadow-black/15 ${wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-xl'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4">

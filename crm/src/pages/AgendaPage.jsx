@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase'
 import AppointmentModal from '../components/AppointmentModal'
 import BlockModal from '../components/BlockModal'
 import PaymentModal from '../components/PaymentModal'
+import TicketModal from '../components/TicketModal'
 import RecordModal from '../components/RecordModal'
 import { Empty, ErrorBox, Notice, PageHeader, StatusBadge } from '../components/ui'
 
@@ -29,6 +30,7 @@ export default function AgendaPage() {
   const [editing, setEditing] = useState(() => (params.get('nueva') ? { starts_at: new Date(Math.ceil(Date.now() / 900000) * 900000).toISOString() } : null))
   const [blocking, setBlocking] = useState(null)
   const [charging, setCharging] = useState(null)
+  const [ticketFor, setTicketFor] = useState(null)
   const [recording, setRecording] = useState(null)
   const [showCancelled, setShowCancelled] = useState(false)
   const [now, setNow] = useState(() => new Date())
@@ -247,11 +249,15 @@ export default function AgendaPage() {
           initial={editing}
           onClose={() => setEditing(null)}
           onSaved={onSaved}
-          onCharge={(a) => { setEditing(null); setCharging(a) }}
+          onCharge={(a) => { setEditing(null); setTicketFor(a) }}
           onRecord={(a) => { setEditing(null); setRecording(a) }}
         />
       )}
-      {charging && <PaymentModal appointment={charging} onClose={() => setCharging(null)} onDone={() => { setCharging(null); reload() }} />}
+      {ticketFor && (
+        <TicketModal appointment={ticketFor} onClose={() => setTicketFor(null)} onSaved={reload}
+          onUseBono={() => { setCharging(ticketFor); setTicketFor(null) }} />
+      )}
+      {charging && <PaymentModal appointment={charging} initialMode="bono" onClose={() => setCharging(null)} onDone={() => { setCharging(null); reload() }} />}
       {recording && <RecordModal appointment={recording} onClose={() => setRecording(null)} onSaved={() => setRecording(null)} />}
       {blocking && <BlockModal initial={blocking} onClose={() => setBlocking(null)} onSaved={() => { setBlocking(null); reload() }} />}
     </div>

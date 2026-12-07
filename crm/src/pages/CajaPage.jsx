@@ -8,6 +8,7 @@ import { friendlyError } from '../lib/errors'
 import { METHODS, addMinutes, fmtDateTime, fmtMoney, fmtTime, startOfDay, toDateKey } from '../lib/format'
 import { downloadCsv } from '../lib/csv'
 import PaymentModal from '../components/PaymentModal'
+import TicketModal from '../components/TicketModal'
 import { Empty, ErrorBox, Field, Kpi, Modal, Notice, PageHeader, Spinner } from '../components/ui'
 
 export default function CajaPage() {
@@ -18,6 +19,7 @@ export default function CajaPage() {
   const [closing, setClosing] = useState(null)
   const [error, setError] = useState('')
   const [charging, setCharging] = useState(false)
+  const [ticketOpen, setTicketOpen] = useState(false)
   const [closingOpen, setClosingOpen] = useState(false)
   const [version, setVersion] = useState(0)
   const reload = () => setVersion((v) => v + 1)
@@ -36,7 +38,7 @@ export default function CajaPage() {
   const totals = useMemo(() => {
     const t = { total: 0 }
     for (const r of rows || []) {
-      t.total += Number(r.amount)
+      if (r.method !== 'tarjeta_regalo') t.total += Number(r.amount)
       t[r.method] = (t[r.method] || 0) + Number(r.amount)
     }
     return t
@@ -72,7 +74,8 @@ export default function CajaPage() {
             <button className="btn-ghost w-9 px-0" aria-label="Día siguiente" onClick={() => setDay((d) => startOfDay(addMinutes(d, 26 * 60)))}><ChevronRight size={17} /></button>
             {rows?.length > 0 && <button className="btn-ghost" onClick={exportCsv}><Download size={15} />Exportar</button>}
             {!closing && <button className="btn-ghost" onClick={() => setClosingOpen(true)}><LockKeyhole size={15} />Cerrar caja</button>}
-            {!closing && isToday && <button className="btn-primary" onClick={() => setCharging(true)}><Plus size={16} />Nuevo cobro</button>}
+            {!closing && isToday && <button className="btn-ghost" onClick={() => setCharging(true)}><Plus size={16} />Cobro suelto</button>}
+            {!closing && isToday && <button className="btn-primary" onClick={() => setTicketOpen(true)}><Plus size={16} />Nuevo ticket</button>}
           </>
         }
       />
@@ -86,7 +89,7 @@ export default function CajaPage() {
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
-        <div className="col-span-2"><Kpi label="Total del día" value={fmtMoney(totals.total)} icon={Euro} tone="green" hint={`${rows?.length || 0} cobros`} /></div>
+        <div className="col-span-2"><Kpi label="Total del día" value={fmtMoney(totals.total)} icon={Euro} tone="green" hint={`${rows?.length || 0} cobros${totals.tarjeta_regalo ? ' · sin contar lo pagado con tarjeta regalo' : ''}`} /></div>
         {Object.entries(METHODS).filter(([k]) => totals[k]).map(([k, v]) => (
           <Kpi key={k} label={v} value={fmtMoney(totals[k])} icon={METHOD_ICONS[k]} tone="slate" />
         ))}
@@ -115,6 +118,7 @@ export default function CajaPage() {
         </div>
       )}
 
+      {ticketOpen && <TicketModal onClose={() => setTicketOpen(false)} onSaved={reload} />}
       {charging && <PaymentModal onClose={() => setCharging(false)} onDone={() => { setCharging(false); reload() }} />}
       {closingOpen && <CloseModal day={day} totals={totals} onClose={() => setClosingOpen(false)} onDone={() => { setClosingOpen(false); reload() }} />}
     </div>

@@ -112,7 +112,7 @@ function ServicesTab({ onEdit }) {
       render={(x) => (
         <Row
           key={x.id}
-          title={`${x.category} · ${x.name}`}
+          title={`${x.area === 'medicina' ? 'Medicina estética' : 'Estética'} · ${x.category} · ${x.name}`}
           subtitle={`${x.duration_min} min · ${fmtMoney(x.price)}${x.machine_id ? ` · ${s.machinesById[x.machine_id]?.name}` : ''}`}
           inactive={!x.active}
           onClick={() => onEdit({ table: 'services', row: x })}
@@ -233,7 +233,7 @@ function ServiceModal({ row, onClose }) {
   const s = useSettings()
   const { busy, error, setError, save } = useSave('services', onClose)
   const [form, setForm] = useState({
-    name: row?.name || '', category: row?.category || 'Facial', duration_min: row?.duration_min || 60,
+    name: row?.name || '', area: row?.area || 'estetica', category: row?.category || 'Facial', duration_min: row?.duration_min || 60,
     price: row?.price ?? '', machine_id: row?.machine_id || '', color: row?.color || '#8b6a48',
     booksy_service_id: row?.booksy_service_id || '', active: row?.active ?? true,
     pre_instructions: row?.pre_instructions || '', post_instructions: row?.post_instructions || '',
@@ -245,7 +245,7 @@ function ServiceModal({ row, onClose }) {
     e.preventDefault()
     const saved = await save({
       ...(row ? { id: row.id } : {}),
-      name: form.name.trim(), category: form.category.trim() || 'General', duration_min: Number(form.duration_min),
+      name: form.name.trim(), area: form.area, category: form.category.trim() || 'General', duration_min: Number(form.duration_min),
       price: form.price === '' ? null : Number(form.price), machine_id: form.machine_id || null, color: form.color,
       booksy_service_id: form.booksy_service_id || null, active: form.active,
       pre_instructions: form.pre_instructions || null, post_instructions: form.post_instructions || null,
@@ -259,6 +259,12 @@ function ServiceModal({ row, onClose }) {
     <Modal title={row ? 'Editar tratamiento' : 'Nuevo tratamiento'} onClose={onClose} footer={footer(onClose, 'service-form', busy)}>
       <form id="service-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombre" className="sm:col-span-2"><input className="input" required value={form.name} onChange={set('name')} autoFocus /></Field>
+        <Field label="Área" hint="Decide en qué desplegable sale al hacer un ticket.">
+          <select className="input" value={form.area} onChange={set('area')}>
+            <option value="medicina">Medicina estética</option>
+            <option value="estetica">Estética</option>
+          </select>
+        </Field>
         <Field label="Categoría"><input className="input" value={form.category} onChange={set('category')} placeholder="Facial, Corporal, Láser…" /></Field>
         <Field label="Duración (min)"><input type="number" min="5" step="5" className="input" required value={form.duration_min} onChange={set('duration_min')} /></Field>
         <Field label="Precio (€)"><input type="number" min="0" step="0.01" className="input" value={form.price} onChange={set('price')} /></Field>
@@ -437,7 +443,7 @@ function GeneralTab() {
     setBusy(true); setError(''); setMsg('')
     try {
       await saveSetting('brand', { name: brand.name.trim() || 'Estética Vela-Segalà', color: brand.color })
-      await saveSetting('crm', { inactive_days: Number(crm.inactive_days) || 90, followup_days: Number(crm.followup_days) || 2 })
+      await saveSetting('crm', { inactive_days: Number(crm.inactive_days) || 90, followup_days: Number(crm.followup_days) || 2, gift_card_months: Number(crm.gift_card_months) || 12 })
       await s.reload(); setMsg('Guardado.')
     } catch (err) { setError(friendlyError(err)) }
     setBusy(false)
@@ -448,6 +454,7 @@ function GeneralTab() {
       <Field label="Color de la marca"><input type="color" className="input h-11 p-1" value={brand.color} onChange={(e) => setBrand({ ...brand, color: e.target.value })} /></Field>
       <Field label="Días sin venir para considerarla inactiva"><input type="number" min="15" className="input" value={crm.inactive_days} onChange={(e) => setCrm({ ...crm, inactive_days: e.target.value })} /></Field>
       <Field label="Días después de la visita para el seguimiento"><input type="number" min="1" className="input" value={crm.followup_days} onChange={(e) => setCrm({ ...crm, followup_days: e.target.value })} /></Field>
+      <Field label="Meses de validez de las tarjetas regalo" hint="Se puede cambiar en cada tarjeta."><input type="number" min="1" max="60" className="input" value={crm.gift_card_months} onChange={(e) => setCrm({ ...crm, gift_card_months: e.target.value })} /></Field>
       <div className="flex items-center gap-3 sm:col-span-2"><button className="btn-primary" disabled={busy}>Guardar</button>{msg && <span className="text-sm text-emerald-700">{msg}</span>}</div>
       <div className="sm:col-span-2"><ErrorBox error={error} /></div>
     </form>

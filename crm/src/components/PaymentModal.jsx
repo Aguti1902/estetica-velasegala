@@ -2,6 +2,7 @@ import { ShoppingBag, Ticket, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ErrorBox, Field, Modal, Tabs } from './ui'
 import ClientPicker from './ClientPicker'
+import { GiftCodeInput } from './PaymentRows'
 import { useSettings } from '../lib/settings'
 import { addPayment, addStockMove, loadClientPackages, loadPayments, setAppointmentStatus, consumePackage } from '../lib/data'
 import { friendlyError } from '../lib/errors'
@@ -11,10 +12,10 @@ import { METHODS, fmtMoney } from '../lib/format'
  * Cobrar una cita, una venta de producto o un cobro suelto.
  * - appointment (opcional): la cita, con client y service
  */
-export default function PaymentModal({ appointment, client: initialClient, onClose, onDone }) {
+export default function PaymentModal({ appointment, client: initialClient, initialMode, onClose, onDone }) {
   const s = useSettings()
   const [client, setClient] = useState(appointment?.client || initialClient || null)
-  const [mode, setMode] = useState(appointment ? 'cita' : 'suelto') // cita | bono | producto | suelto
+  const [mode, setMode] = useState(initialMode || (appointment ? 'cita' : 'suelto')) // cita | bono | producto | suelto
   const [paid, setPaid] = useState(0)
   const [packages, setPackages] = useState([])
   const [form, setForm] = useState({
@@ -25,8 +26,10 @@ export default function PaymentModal({ appointment, client: initialClient, onClo
     packageId: '',
     productId: '',
     qty: 1,
+    giftCode: '',
     markDone: appointment ? appointment.status !== 'completed' : false,
   })
+  const [giftCard, setGiftCard] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
@@ -75,6 +78,10 @@ export default function PaymentModal({ appointment, client: initialClient, onClo
       if (!amount) return setError('Escribe el importe.')
       if (!form.concept.trim()) return setError('Escribe el concepto.')
       if (mode === 'producto' && !form.productId) return setError('Elige el producto.')
+      if (form.method === 'tarjeta_regalo') {
+        if (!giftCard) return setError('Escribe y comprueba el código de la tarjeta regalo.')
+        if (amount > Number(giftCard.balance)) return setError(`A esa tarjeta regalo solo le quedan ${fmtMoney(giftCard.balance)}.`)
+      }
     }
     setBusy(true)
     try {
@@ -88,6 +95,7 @@ export default function PaymentModal({ appointment, client: initialClient, onClo
           concept: form.concept.trim(),
           amount: Number(String(form.amount).replace(',', '.')),
           method: form.method,
+          gift_card_id: form.method === 'tarjeta_regalo' ? giftCard?.id : null,
           notes: form.notes || null,
         })
         if (mode === 'producto') {
@@ -158,6 +166,9 @@ export default function PaymentModal({ appointment, client: initialClient, onClo
                 {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </Field>
+            {form.method === 'tarjeta_regalo' && (
+              <Field label="Código de la tarjeta regalo" className="sm:col-span-2"><GiftCodeInput value={form.giftCode} onChange={(v) => setForm((f) => ({ ...f, giftCode: v }))} onCard={setGiftCard} /></Field>
+            )}
             <Field label="Nota" className="sm:col-span-2"><input className="input" value={form.notes} onChange={set('notes')} /></Field>
           </>
         )}
