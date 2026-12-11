@@ -30,3 +30,8 @@ estetica-sant-celoni/
 *.njsproj
 *.sln
 *.sw?
+
+# Versión de prueba del CRM (se genera con npm run demo:mac)
+crm/.tmp/
+crm/dist-demo/
+crm/demo-mac/app/

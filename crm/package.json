@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "TZ=UTC node --test tests/*.test.js"
+    "test": "TZ=UTC node --test tests/*.test.js",
+    "build:demo": "vite build --mode demo",
+    "dev:demo": "vite --mode demo",
+    "demo:mac": "vite build --mode demo && rm -rf demo-mac/app && cp -r dist-demo demo-mac/app"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -17,6 +20,7 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",

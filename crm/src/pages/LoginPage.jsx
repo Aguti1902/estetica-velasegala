@@ -2,7 +2,8 @@ import { ArrowRight, CalendarDays, KeyRound, Mail, MessageCircle, ShieldCheck } 
 import BrandMark from '../components/BrandMark'
 import { brandForHost } from '../lib/brands'
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { DEMO, supabase } from '../lib/supabase'
+import DemoLogin from '../demo/DemoLogin'
 import { friendlyError } from '../lib/errors'
 import { ErrorBox } from '../components/ui'
 
@@ -13,6 +14,13 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+
+  async function signIn(mail, pass) {
+    setBusy(true); setError(''); setInfo('')
+    const { error } = await supabase.auth.signInWithPassword({ email: mail.trim(), password: pass })
+    if (error) setError(friendlyError(error))
+    setBusy(false)
+  }
 
   async function submit(e) {
     e.preventDefault()
@@ -48,7 +56,7 @@ export default function LoginPage() {
       </aside>
 
       <div className="flex items-center justify-center p-6">
-        <form onSubmit={submit} className="w-full max-w-sm space-y-5">
+        <form onSubmit={submit} className={`w-full ${DEMO ? 'max-w-md py-6' : 'max-w-sm'} space-y-5`}>
           <div className="lg:hidden"><BrandMark variant="black" height={30} /></div>
           <div>
             <h2 className="text-[26px] font-semibold">{mode === 'login' ? 'Entra en el CRM' : 'Recupera tu contraseña'}</h2>
@@ -72,6 +80,7 @@ export default function LoginPage() {
           <button type="button" className="w-full text-sm font-medium text-accent hover:underline" onClick={() => { setMode(mode === 'login' ? 'reset' : 'login'); setError(''); setInfo('') }}>
             {mode === 'login' ? '¿Has olvidado la contraseña?' : 'Volver a entrar'}
           </button>
+          {DEMO && mode === 'login' && <DemoLogin busy={busy} onPick={signIn} />}
         </form>
       </div>
     </div>

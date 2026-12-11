@@ -1,0 +1,29 @@
+CRM Clíniques Vela-Segalà · versión de prueba
+=============================================
+
+Cómo abrirlo
+  Doble clic en «Abrir CRM». Se abre una ventana negra (déjala abierta)
+  y el CRM en el navegador, en http://localhost:5180
+
+  La primera vez, si el Mac avisa de que no puede comprobar el archivo:
+  clic derecho en «Abrir CRM» → Abrir → Abrir.
+
+Cómo entrar
+  En la pantalla de entrada hay una lista con el equipo de ejemplo.
+  Pulsa en cualquier persona para ver qué ve cada una:
+    - Maribel (gerencia): las dos clínicas, con un selector arriba a la izquierda.
+    - Nati, Leti, Laia, Judit: solo Viladecans.
+    - Anna, Marta, Clara: solo Sant Celoni.
+    - Dra. Sara Puig: trabaja en las dos.
+  La contraseña de todas es demo1234.
+
+Qué es
+  El CRM de verdad, con una base de datos dentro del navegador y datos
+  inventados de las dos clínicas. Lo que cambies se queda guardado en
+  este Mac. No se envía ningún WhatsApp ni se toca ninguna web.
+
+  Para volver a empezar: «Volver a los datos del principio», en la franja
+  amarilla de arriba.
+
+Cerrarlo
+  Cierra la ventana negra.

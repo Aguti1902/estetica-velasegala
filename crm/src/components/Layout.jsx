@@ -10,6 +10,7 @@ import { ROLES } from '../lib/format'
 import CommandPalette from './CommandPalette'
 import BrandMark from './BrandMark'
 import { Avatar, ErrorBox, Spinner } from './ui'
+import { DEMO, resetDemoData } from '../lib/supabase'
 
 const GROUPS = [
   {
@@ -71,13 +72,13 @@ export default function Layout({ children }) {
 
       {settings.activeCenters?.length > 1 && (
         <label className="relative mx-3 mb-2 block">
-          <span className="sr-only">Centro</span>
+          <span className="sr-only">Clínica</span>
           <select
             className="w-full appearance-none rounded-[9px] border border-night-line bg-night-2 py-2 pr-8 pl-3 text-sm text-white outline-none focus:border-accent"
             value={settings.center?.id || ''}
             onChange={(e) => settings.setCenterId(e.target.value)}
           >
-            {settings.activeCenters.map((c) => <option key={c.id} value={c.id}>{(c.brand?.name || c.name)} · {c.name}</option>)}
+            {settings.activeCenters.map((c) => <option key={c.id} value={c.id}>Clínica de {c.name}</option>)}
           </select>
           <ChevronsUpDown size={14} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" />
         </label>
@@ -157,6 +158,15 @@ export default function Layout({ children }) {
         </div>
       )}
 
+      {DEMO && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 md:px-8">
+          <span><b>Versión de prueba.</b> Datos inventados, guardados solo en este ordenador. No se envía ningún WhatsApp.</span>
+          <button
+            className="font-medium underline-offset-2 hover:underline"
+            onClick={() => { if (window.confirm('¿Borrar todo lo que has probado y volver a los datos de ejemplo del principio?')) resetDemoData() }}
+          >Volver a los datos del principio</button>
+        </div>
+      )}
       <main className="mx-auto max-w-[1440px] px-4 py-6 md:px-8 md:py-8">
         {settings.error && <ErrorBox error={settings.error} />}
         {!settings.loaded && !settings.error ? <Spinner /> : <div key={settings.center?.id || 'sin-clinica'}>{children}</div>}
