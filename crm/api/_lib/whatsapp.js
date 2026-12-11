@@ -4,12 +4,16 @@ import { buttonPayloads, phoneToWa } from './templates.js'
 
 const GRAPH = 'https://graph.facebook.com/v21.0'
 
-export function whatsappConfigured() {
-  return Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID)
+// Cada clínica tiene su número oficial (centers.wa_phone_id). WHATSAPP_PHONE_NUMBER_ID queda como reserva.
+export const phoneIdFor = (center) => center?.wa_phone_id || process.env.WHATSAPP_PHONE_NUMBER_ID || null
+
+export function whatsappConfigured(center) {
+  return Boolean(process.env.WHATSAPP_TOKEN && phoneIdFor(center))
 }
 
-async function post(body) {
-  const res = await fetch(`${GRAPH}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+async function post(body, phoneId) {
+  if (!phoneId) throw new Error('Esta clínica todavía no tiene su número de WhatsApp conectado')
+  const res = await fetch(`${GRAPH}/${phoneId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', ...body }),
@@ -22,7 +26,7 @@ async function post(body) {
 }
 
 /** Plantilla de cita con 5 variables y 3 botones (Confirmo / Cambiar / Cancelar) */
-export function sendAppointmentTemplate({ phone, template, params, appointmentId }) {
+export function sendAppointmentTemplate({ phone, template, params, appointmentId, phoneId }) {
   const payloads = buttonPayloads(appointmentId)
   return post({
     to: phoneToWa(phone),
@@ -37,12 +41,12 @@ export function sendAppointmentTemplate({ phone, template, params, appointmentId
         })),
       ],
     },
-  })
+  }, phoneId)
 }
 
 /** Texto libre: solo se puede enviar si la clienta ha escrito en las últimas 24 h */
-export function sendText({ phone, text }) {
-  return post({ to: phoneToWa(phone), type: 'text', text: { body: text } })
+export function sendText({ phone, text, phoneId }) {
+  return post({ to: phoneToWa(phone), type: 'text', text: { body: text } }, phoneId)
 }
 
 /** Comprueba que el aviso viene de Meta (cabecera X-Hub-Signature-256) */

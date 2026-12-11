@@ -66,3 +66,11 @@ export async function staffFromRequest(req) {
 }
 
 export const enc = encodeURIComponent
+
+/** ¿Esta persona trabaja en esta clínica? (gerencia: en todas) */
+export async function staffWorksIn(staff, centerId) {
+  if (!staff || !centerId) return false
+  if (staff.is_manager) return true
+  const rows = await select('staff_centers', `staff_id=eq.${enc(staff.id)}&center_id=eq.${enc(centerId)}&select=center_id`)
+  return rows.length > 0
+}

@@ -78,7 +78,7 @@ export default function TicketModal({ client: initialClient, appointment, startW
           staff_id: l.staff_id || null,
           gift: l.kind === 'tarjeta_regalo' ? { beneficiary_name: l.beneficiary_name, beneficiary_phone: l.beneficiary_phone, message: l.message } : undefined,
         })),
-        payments: later ? [] : paymentsPayload(rows),
+        payments: later ? [] : paymentsPayload(rows, s.brand.giftPrefix),
       })
       if (appointment && markDone && appointment.status !== 'completed') {
         try { await setAppointmentStatus(appointment.id, 'completed') } catch { /* el ticket ya está guardado */ }
@@ -371,6 +371,7 @@ function GiftCardsIssued({ ticketLines, buyerPhone }) {
 }
 
 export function GiftCardBlock({ card, fallbackPhone }) {
+  const s = useSettings()
   const [print, portal] = usePrint(<div className="pt-10"><GiftCardFace card={card} /></div>)
   const phone = card.beneficiary_phone || fallbackPhone
   return (
@@ -378,7 +379,7 @@ export function GiftCardBlock({ card, fallbackPhone }) {
       <GiftCardFace card={card} />
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         <button type="button" className="btn-ghost" onClick={print}><Printer size={15} />Imprimir tarjeta</button>
-        {phone && <a className="btn-ghost" href={waLink(phone, giftCardMessage(card))} target="_blank" rel="noreferrer"><MessageCircle size={15} />Mandar por WhatsApp</a>}
+        {phone && <a className="btn-ghost" href={waLink(phone, giftCardMessage(card, s.brand.name))} target="_blank" rel="noreferrer"><MessageCircle size={15} />Mandar por WhatsApp</a>}
         <button type="button" className="btn-ghost" onClick={() => navigator.clipboard?.writeText(card.code)}><Copy size={15} />Copiar código</button>
       </div>
       {portal}

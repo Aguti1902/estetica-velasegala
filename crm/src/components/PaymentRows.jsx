@@ -2,6 +2,7 @@ import { Gift, Loader2, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { findGiftCard } from '../lib/data'
 import { METHODS, fmtDate, fmtMoney, toDateKey } from '../lib/format'
+import { useSettings } from '../lib/settings'
 import { GIFT_STATES, amountInput, giftCardState, normalizeGiftCode } from '../lib/tickets'
 
 /**
@@ -10,7 +11,8 @@ import { GIFT_STATES, amountInput, giftCardState, normalizeGiftCode } from '../l
  */
 export function GiftCodeInput({ value, onChange, onCard, className = '' }) {
   const [state, setState] = useState({ code: '', loading: false, card: null, error: '' })
-  const code = normalizeGiftCode(value)
+  const s = useSettings()
+  const code = normalizeGiftCode(value, s?.brand?.giftPrefix)
 
   useEffect(() => {
     if (code.length < 8) return undefined

@@ -1,3 +1,5 @@
+import BrandMark from './BrandMark'
+import { useSettings } from '../lib/settings'
 import { METHODS, fmtDate, fmtDateTime, fmtMoney } from '../lib/format'
 import { AREAS, lineTotal, ticketNumber } from '../lib/tickets'
 
@@ -5,6 +7,7 @@ const qtyFmt = (q) => (Number(q) % 1 ? Number(q).toLocaleString('es-ES') : Strin
 
 /** El ticket tal y como se ve en pantalla y en papel */
 export default function TicketReceipt({ ticket, centerName, compact = false }) {
+  const s = useSettings()
   const lines = [...(ticket.lines || [])].sort((a, b) => a.position - b.position)
   const pending = Math.round((Number(ticket.total) - Number(ticket.paid)) * 100) / 100
   const discount = lines.reduce((t, l) => t + Number(l.qty) * Number(l.unit_price), 0) - Number(ticket.total)
@@ -12,8 +15,8 @@ export default function TicketReceipt({ ticket, centerName, compact = false }) {
     <div className={`bg-white text-ink ${compact ? '' : 'mx-auto max-w-md'}`}>
       {!compact && (
         <div className="mb-5 border-b border-dashed border-line pb-5 text-center">
-          <img src="/logo.png" alt="Clíniques Segalà" className="mx-auto h-9 w-auto" />
-          {centerName && <p className="mt-2 text-xs text-muted">{centerName}</p>}
+          <BrandMark variant="black" height={36} className="mx-auto" />
+          <p className="mt-2 text-xs text-muted">{[centerName, s.center?.address, s.center?.phone].filter(Boolean).join(' · ')}</p>
         </div>
       )}
       <div className="flex items-start justify-between gap-4 text-sm">
@@ -63,7 +66,7 @@ export default function TicketReceipt({ ticket, centerName, compact = false }) {
       {ticket.notes && (
         <p className="mt-4 rounded-lg bg-subtle px-3 py-2 text-sm whitespace-pre-line"><span className="mb-0.5 block text-xs text-muted">Anotaciones</span>{ticket.notes}</p>
       )}
-      {!compact && <p className="mt-6 text-center text-xs text-muted">Gracias por confiar en Clíniques Segalà</p>}
+      {!compact && <p className="mt-6 text-center text-xs text-muted">Gracias por confiar en {s.brand.name}</p>}
     </div>
   )
 }
@@ -83,7 +86,7 @@ export function GiftCardFace({ card }) {
       <div className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full bg-[radial-gradient(closest-side,rgba(201,168,130,0.45),transparent)]" />
       <div className="relative flex h-full flex-col">
         <div className="flex items-start justify-between">
-          <img src="/logo-blanco.png" alt="Clíniques Segalà" className="h-7 w-auto" />
+          <BrandMark height={28} />
           <span className="text-xs tracking-wide text-sand">Tarjeta regalo</span>
         </div>
         <div className="mt-auto">

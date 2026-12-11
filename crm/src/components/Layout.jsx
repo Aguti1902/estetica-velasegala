@@ -32,7 +32,7 @@ const GROUPS = [
     ],
   },
   {
-    label: 'Centro',
+    label: 'Clínica',
     items: [
       { to: '/ajustes', label: 'Ajustes', icon: Settings, admin: true },
       { to: '/actividad', label: 'Actividad', icon: Activity, admin: true },
@@ -65,7 +65,7 @@ export default function Layout({ children }) {
         <BrandMark height={27} />
         <p className="mt-3 flex items-center gap-2 text-xs text-night-text">
           <span className="h-1.5 w-1.5 rounded-full bg-sand shadow-[0_0_8px_rgba(201,168,130,0.8)]" />
-          CRM del equipo{settings.center ? ` · ${settings.center.name}` : ''}
+          {settings.center ? `${settings.brand.name} · ${settings.center.name}` : 'CRM del equipo'}
         </p>
       </div>
 
@@ -77,7 +77,7 @@ export default function Layout({ children }) {
             value={settings.center?.id || ''}
             onChange={(e) => settings.setCenterId(e.target.value)}
           >
-            {settings.activeCenters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {settings.activeCenters.map((c) => <option key={c.id} value={c.id}>{(c.brand?.name || c.name)} · {c.name}</option>)}
           </select>
           <ChevronsUpDown size={14} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" />
         </label>
@@ -159,7 +159,7 @@ export default function Layout({ children }) {
 
       <main className="mx-auto max-w-[1440px] px-4 py-6 md:px-8 md:py-8">
         {settings.error && <ErrorBox error={settings.error} />}
-        {!settings.loaded && !settings.error ? <Spinner /> : children}
+        {!settings.loaded && !settings.error ? <Spinner /> : <div key={settings.center?.id || 'sin-clinica'}>{children}</div>}
       </main>
 
       <button

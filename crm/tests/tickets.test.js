@@ -29,6 +29,8 @@ test('código de tarjeta regalo escrito de cualquier manera', () => {
   assert.equal(normalizeGiftCode('ab3d9k2p'), 'SG-AB3D-9K2P')
   assert.equal(normalizeGiftCode('SG-AB3D-9K2P'), 'SG-AB3D-9K2P')
   assert.equal(normalizeGiftCode(''), '')
+  assert.equal(normalizeGiftCode('ev 7k3q 9p2d'), 'EV-7K3Q-9P2D')
+  assert.equal(normalizeGiftCode('7k3q9p2d', 'EV'), 'EV-7K3Q-9P2D')
 })
 
 test('estado de la tarjeta regalo según el día', () => {

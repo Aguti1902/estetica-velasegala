@@ -32,12 +32,12 @@ export function ticketSummary(lines, payments = []) {
   return { total, discount: round2(gross - total), paying, pending: round2(total - paying), byArea }
 }
 
-/** Lo que escribe recepción («sg ab3d-9k2p ») → «SG-AB3D-9K2P» */
-export function normalizeGiftCode(raw) {
+/** Lo que escribe recepción («sg ab3d-9k2p », «ab3d9k2p») → «SG-AB3D-9K2P». prefix: el de la clínica */
+export function normalizeGiftCode(raw, prefix = 'SG') {
   const s = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   if (!s) return ''
-  const body = s.startsWith('SG') ? s.slice(2) : s
-  if (body.length === 8) return `SG-${body.slice(0, 4)}-${body.slice(4)}`
+  if (s.length === 10 && /^[A-Z]{2}/.test(s)) return `${s.slice(0, 2)}-${s.slice(2, 6)}-${s.slice(6)}`
+  if (s.length === 8) return `${prefix}-${s.slice(0, 4)}-${s.slice(4)}`
   return String(raw).toUpperCase().replace(/\s/g, '')
 }
 
@@ -81,13 +81,13 @@ export function paymentsError(rows, total) {
 }
 
 /** Formato que esperan las funciones de la base de datos */
-export const paymentsPayload = (rows) =>
+export const paymentsPayload = (rows, prefix) =>
   rows
-    .map((r) => ({ method: r.method, amount: Number(String(r.amount || '').replace(',', '.')) || 0, gift_code: r.method === 'tarjeta_regalo' ? normalizeGiftCode(r.gift_code) : undefined }))
+    .map((r) => ({ method: r.method, amount: Number(String(r.amount || '').replace(',', '.')) || 0, gift_code: r.method === 'tarjeta_regalo' ? normalizeGiftCode(r.gift_code, prefix) : undefined }))
     .filter((r) => r.amount > 0)
 
 /** Texto para mandar la tarjeta por WhatsApp */
-export const giftCardMessage = (card, place = 'Clíniques Segalà') =>
+export const giftCardMessage = (card, place) =>
   `${card.beneficiary_name ? `Hola ${card.beneficiary_name}, ` : 'Hola, '}te han regalado una tarjeta de ${fmtMoney(card.initial_amount)} para ${place}.`
   + `\n\nCódigo: ${card.code}` + (card.expires_at ? `\nVálida hasta el ${fmtDate(card.expires_at)}.` : '')
   + (card.message ? `\n\n«${card.message}»` : '') + '\n\nPara reservar, contesta a este mensaje.'

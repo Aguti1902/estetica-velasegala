@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
-import { deleteRow, saveRow, saveSetting, setServiceProducts } from '../lib/data'
+import { deleteRow, saveRow, saveSetting, setServiceProducts, setStaffCenters } from '../lib/data'
 import { callApi } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { ROLES, fmtMoney } from '../lib/format'
@@ -11,7 +11,7 @@ import { WEEKDAYS, formatDayHours, parseDayHours } from '../lib/hours'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Tabs } from '../components/ui'
 
 const TABS = [
-  ['centers', 'Centros', Building2],
+  ['centers', 'Clínica', Building2],
   ['rooms', 'Cabinas', DoorOpen],
   ['machines', 'Máquinas', Zap],
   ['services', 'Tratamientos', Sparkles],
@@ -23,13 +23,14 @@ const TABS = [
 
 export default function SettingsPage() {
   const { isAdmin } = useAuth()
+  const s = useSettings()
   const [tab, setTab] = useState('centers')
   const [editing, setEditing] = useState(null)
   if (!isAdmin) return <Navigate to="/agenda" replace />
 
   return (
     <div>
-      <PageHeader icon={Settings} title="Ajustes" subtitle="Centros, cabinas, máquinas, tratamientos, equipo y bonos" />
+      <PageHeader icon={Settings} title="Ajustes" subtitle={`${s.center?.name || ''}: datos de la clínica, cabinas, máquinas, tratamientos, equipo y bonos. Cada clínica tiene los suyos.`} />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'centers' && <CentersTab onEdit={setEditing} />}
       {tab === 'rooms' && <SimpleTab table="rooms" title="cabina" onEdit={setEditing} />}
@@ -76,14 +77,19 @@ function Row({ title, subtitle, inactive, onClick }) {
 
 function CentersTab({ onEdit }) {
   const s = useSettings()
+  const { staff: me } = useAuth()
+  const rows = [...s.centers].sort((a, b) => (a.id === s.center?.id ? -1 : b.id === s.center?.id ? 1 : a.name.localeCompare(b.name)))
   return (
-    <ListCard
-      rows={s.centers}
-      empty="Crea el primer centro"
-      newLabel="+ Nuevo centro"
-      onNew={() => onEdit({ table: 'centers', row: null })}
-      render={(c) => <Row key={c.id} title={c.name} subtitle={c.address} inactive={!c.active} onClick={() => onEdit({ table: 'centers', row: c })} />}
-    />
+    <div className="space-y-3">
+      {me?.is_manager && <button className="btn-primary" onClick={() => onEdit({ table: 'centers', row: null })}><Plus size={16} />Nueva clínica</button>}
+      <div className="card divide-y divide-line">
+        {rows.map((c) => (
+          <Row key={c.id} title={`${c.brand?.name || c.name}${c.id === s.center?.id ? ' · la que estás viendo' : ''}`}
+            subtitle={[c.address, c.booking_enabled ? 'Reserva online activa' : 'Sin reserva online'].filter(Boolean).join(' · ')}
+            inactive={!c.active} onClick={() => onEdit({ table: 'centers', row: c })} />
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -113,7 +119,7 @@ function ServicesTab({ onEdit }) {
         <Row
           key={x.id}
           title={`${x.area === 'medicina' ? 'Medicina estética' : 'Estética'} · ${x.category} · ${x.name}`}
-          subtitle={`${x.duration_min} min · ${fmtMoney(x.price)}${x.machine_id ? ` · ${s.machinesById[x.machine_id]?.name}` : ''}`}
+          subtitle={`${x.duration_min} min · ${fmtMoney(x.price)}${x.machine_id ? ` · ${s.machinesById[x.machine_id]?.name}` : ''}${x.online_booking ? ' · reserva web' : ''}`}
           inactive={!x.active}
           onClick={() => onEdit({ table: 'services', row: x })}
         />
@@ -164,6 +170,8 @@ function CenterModal({ row, onClose }) {
   const { busy, error, setError, save } = useSave('centers', onClose)
   const [form, setForm] = useState({
     name: row?.name || '', address: row?.address || '', phone: row?.phone || '', active: row?.active ?? true,
+    slug: row?.slug || '', brand_name: row?.brand?.name || '', website: row?.website || '', email: row?.email || '',
+    gift_prefix: row?.brand?.gift_prefix || '', booking_enabled: row?.booking_enabled ?? false, wa_phone_id: row?.wa_phone_id || '',
     hours: Object.fromEntries(WEEKDAYS.map((_, i) => [String(i + 1), formatDayHours(row?.opening_hours?.[String(i + 1)] ?? (i < 5 ? [['09:00', '20:30']] : []))])),
   })
   function submit(e) {
@@ -175,14 +183,29 @@ function CenterModal({ row, onClose }) {
         if (r.length) opening_hours[k] = r
       }
     } catch (err) { return setError(err.message) }
-    save({ ...(row ? { id: row.id } : {}), name: form.name.trim(), address: form.address || null, phone: form.phone || null, active: form.active, opening_hours })
+    const prefix = form.gift_prefix.trim().toUpperCase()
+    if (prefix && !/^[A-Z]{2}$/.test(prefix)) return setError('El prefijo de las tarjetas regalo son 2 letras, por ejemplo SG.')
+    save({
+      ...(row ? { id: row.id } : { slug: form.slug.trim().toLowerCase() || null }),
+      name: form.name.trim(), address: form.address || null, phone: form.phone || null, active: form.active, opening_hours,
+      website: form.website.trim() || null, email: form.email.trim() || null, booking_enabled: form.booking_enabled,
+      wa_phone_id: form.wa_phone_id.trim() || null,
+      brand: { ...(row?.brand || {}), name: form.brand_name.trim() || null, gift_prefix: prefix || null },
+    })
   }
   return (
-    <Modal title={row ? 'Editar centro' : 'Nuevo centro'} onClose={onClose} footer={footer(onClose, 'center-form', busy)} wide>
+    <Modal title={row ? `Editar ${row.brand?.name || row.name}` : 'Nueva clínica'} onClose={onClose} footer={footer(onClose, 'center-form', busy)} wide>
       <form id="center-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nombre"><input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+        <Field label="Nombre interno"><input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Viladecans" /></Field>
+        <Field label="Nombre de la marca" hint="El que ven las clientas en mensajes y tickets."><input className="input" value={form.brand_name} onChange={(e) => setForm({ ...form, brand_name: e.target.value })} placeholder="Clíniques Segalà" /></Field>
+        {!row && <Field label="Identificador" hint="segala o vela: decide el logo y los colores."><input className="input" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} /></Field>}
         <Field label="Teléfono"><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+        <Field label="Email"><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+        <Field label="Web"><input className="input" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://www.esteticasegala.com" /></Field>
         <Field label="Dirección" className="sm:col-span-2"><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
+        <Field label="Prefijo de las tarjetas regalo" hint="2 letras: SG-XXXX-XXXX."><input className="input uppercase" maxLength={2} value={form.gift_prefix} onChange={(e) => setForm({ ...form, gift_prefix: e.target.value })} placeholder="SG" /></Field>
+        <Field label="Número de WhatsApp en Meta" hint="Lo da Meta al conectar el número oficial de la clínica."><input className="input" value={form.wa_phone_id} onChange={(e) => setForm({ ...form, wa_phone_id: e.target.value })} placeholder="Identificador del número" /></Field>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.booking_enabled} onChange={(e) => setForm({ ...form, booking_enabled: e.target.checked })} /> Reserva online activa en la web de la clínica</label>
         <div className="sm:col-span-2">
           <span className="label">Horario</span>
           <p className="mb-2 text-xs text-muted">Ejemplo: 09:00-14:00, 16:00-20:30. Escribe «Cerrado» si no abre.</p>
@@ -212,15 +235,9 @@ function SimpleModal({ table, row, onClose }) {
     save({ ...(row ? { id: row.id } : {}), name: form.name.trim(), center_id: form.center_id, active: form.active, ...(table === 'machines' ? { notes: form.notes || null } : {}) })
   }
   return (
-    <Modal title={row ? `Editar ${label}` : `Nueva ${label}`} onClose={onClose} footer={footer(onClose, 'simple-form', busy)}>
+    <Modal title={row ? `Editar ${label}` : `Nueva ${label} en ${s.center?.name || ''}`} onClose={onClose} footer={footer(onClose, 'simple-form', busy)}>
       <form id="simple-form" onSubmit={submit} className="grid gap-4">
         <Field label="Nombre"><input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></Field>
-        <Field label="Centro">
-          <select className="input" required value={form.center_id} onChange={(e) => setForm({ ...form, center_id: e.target.value })}>
-            <option value="">— Elige —</option>
-            {s.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </Field>
         {table === 'machines' && <Field label="Notas"><input className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Modelo, revisión…" /></Field>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Activa</label>
       </form>
@@ -237,6 +254,7 @@ function ServiceModal({ row, onClose }) {
     price: row?.price ?? '', machine_id: row?.machine_id || '', color: row?.color || '#8b6a48',
     booksy_service_id: row?.booksy_service_id || '', active: row?.active ?? true,
     pre_instructions: row?.pre_instructions || '', post_instructions: row?.post_instructions || '',
+    online_booking: row?.online_booking ?? false, online_description: row?.online_description || '',
     commission_pct: row?.commission_pct ?? '',
   })
   const [items, setItems] = useState(() => (row ? s.serviceProducts.filter((x) => x.service_id === row.id).map((x) => ({ product_id: x.product_id, qty: x.qty })) : []))
@@ -249,6 +267,7 @@ function ServiceModal({ row, onClose }) {
       price: form.price === '' ? null : Number(form.price), machine_id: form.machine_id || null, color: form.color,
       booksy_service_id: form.booksy_service_id || null, active: form.active,
       pre_instructions: form.pre_instructions || null, post_instructions: form.post_instructions || null,
+      online_booking: form.online_booking, online_description: form.online_description.trim() || null,
       commission_pct: form.commission_pct === '' ? null : Number(form.commission_pct),
     }, { keepOpen: true })
     if (saved) {
@@ -296,6 +315,8 @@ function ServiceModal({ row, onClose }) {
           </div>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={set('active')} /> Se puede reservar</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.online_booking} onChange={set('online_booking')} /> Se puede reservar desde la web</label>
+        {form.online_booking && <Field label="Descripción para la web" className="sm:col-span-2" hint="Una frase corta que ve la clienta al elegir el tratamiento."><input className="input" value={form.online_description} onChange={set('online_description')} placeholder="Limpieza profunda con extracción e hidratación." /></Field>}
       </form>
       <div className="mt-4"><ErrorBox error={error} /></div>
     </Modal>
@@ -305,7 +326,11 @@ function ServiceModal({ row, onClose }) {
 function StaffModal({ row, onClose }) {
   const s = useSettings()
   const { staff: me } = useAuth()
-  const [form, setForm] = useState({ full_name: row?.full_name || '', email: row?.email || '', role: row?.role || 'profesional', color: row?.color || '#8b6a48', active: row?.active ?? true, commission_pct: row?.commission_pct ?? 0 })
+  const [form, setForm] = useState({ full_name: row?.full_name || '', email: row?.email || '', role: row?.role || 'profesional', color: row?.color || '#8b6a48', active: row?.active ?? true, commission_pct: row?.commission_pct ?? 0, is_manager: row?.is_manager ?? false })
+  // Clínicas que puede gestionar quien edita (gerencia: todas; administración: las suyas)
+  const manageable = s.activeCenters.map((c) => c.id)
+  const [centerIds, setCenterIds] = useState(() => (row ? (s.staffCenters || []).filter((x) => x.staff_id === row.id).map((x) => x.center_id) : [s.center?.id].filter(Boolean)))
+  const toggleCenter = (id) => setCenterIds((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -314,13 +339,15 @@ function StaffModal({ row, onClose }) {
   async function submit(e) {
     e.preventDefault()
     if (row?.id === me.id && (form.role !== 'admin' || !form.active)) return setError('No puedes quitarte a ti misma el acceso de administración.')
+    if (!form.is_manager && centerIds.length === 0) return setError('Elige al menos una clínica.')
     setBusy(true); setError('')
     try {
       if (row) {
-        await saveRow('staff', { id: row.id, full_name: form.full_name.trim(), role: form.role, color: form.color, active: form.active, commission_pct: Number(form.commission_pct) || 0 })
+        await saveRow('staff', { id: row.id, full_name: form.full_name.trim(), role: form.role, color: form.color, active: form.active, commission_pct: Number(form.commission_pct) || 0, ...(me.is_manager ? { is_manager: form.is_manager } : {}) })
+        await setStaffCenters(row.id, centerIds, manageable)
         await s.reload(); onClose()
       } else {
-        await callApi('/api/staff/invite', { body: { full_name: form.full_name.trim(), email: form.email.trim(), role: form.role, color: form.color } })
+        await callApi('/api/staff/invite', { body: { full_name: form.full_name.trim(), email: form.email.trim(), role: form.role, color: form.color, center_ids: centerIds, is_manager: form.is_manager } })
         await s.reload()
         setDone(`Hemos enviado una invitación a ${form.email}. Al abrirla elegirá su contraseña.`)
       }
@@ -341,6 +368,16 @@ function StaffModal({ row, onClose }) {
               {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
+          <Field label="Clínicas en las que trabaja" hint="Solo verá las clientas, la agenda y la caja de estas clínicas.">
+            <div className="flex flex-wrap gap-2">
+              {s.activeCenters.map((c) => (
+                <label key={c.id} className={`flex cursor-pointer items-center gap-2 rounded-[9px] border px-3 py-2 text-sm ${centerIds.includes(c.id) ? 'border-accent bg-accent-soft' : 'border-line'}`}>
+                  <input type="checkbox" checked={centerIds.includes(c.id)} onChange={() => toggleCenter(c.id)} />{c.brand?.name || c.name}
+                </label>
+              ))}
+            </div>
+          </Field>
+          {me.is_manager && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_manager} onChange={set('is_manager')} /> Gerencia: ve y gestiona todas las clínicas</label>}
           <Field label="Color en la agenda"><input type="color" className="input h-11 p-1" value={form.color} onChange={set('color')} /></Field>
           {row && <Field label="Comisión por defecto (%)" hint="Se usa en los tratamientos que no tienen su propio %."><input type="number" min="0" max="100" step="0.5" className="input" value={form.commission_pct} onChange={set('commission_pct')} /></Field>}
           {row && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={set('active')} /> Puede entrar al CRM</label>}
@@ -433,7 +470,6 @@ function PackageTypeModal({ row, onClose }) {
 // ── General ───────────────────────────────────
 function GeneralTab() {
   const s = useSettings()
-  const [brand, setBrand] = useState(s.brand)
   const [crm, setCrm] = useState(s.crmSettings)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -442,7 +478,6 @@ function GeneralTab() {
     e.preventDefault()
     setBusy(true); setError(''); setMsg('')
     try {
-      await saveSetting('brand', { name: brand.name.trim() || 'Estética Vela-Segalà', color: brand.color })
       await saveSetting('crm', { inactive_days: Number(crm.inactive_days) || 90, followup_days: Number(crm.followup_days) || 2, gift_card_months: Number(crm.gift_card_months) || 12 })
       await s.reload(); setMsg('Guardado.')
     } catch (err) { setError(friendlyError(err)) }
@@ -450,8 +485,7 @@ function GeneralTab() {
   }
   return (
     <form onSubmit={submit} className="card grid max-w-2xl gap-4 p-5 sm:grid-cols-2">
-      <Field label="Nombre que aparece en el CRM"><input className="input" value={brand.name} onChange={(e) => setBrand({ ...brand, name: e.target.value })} /></Field>
-      <Field label="Color de la marca"><input type="color" className="input h-11 p-1" value={brand.color} onChange={(e) => setBrand({ ...brand, color: e.target.value })} /></Field>
+      <p className="text-sm text-muted sm:col-span-2">Estos ajustes son solo de {s.center?.brand?.name || s.center?.name}. El nombre, el logo y la reserva online se cambian en la pestaña Clínica.</p>
       <Field label="Días sin venir para considerarla inactiva"><input type="number" min="15" className="input" value={crm.inactive_days} onChange={(e) => setCrm({ ...crm, inactive_days: e.target.value })} /></Field>
       <Field label="Días después de la visita para el seguimiento"><input type="number" min="1" className="input" value={crm.followup_days} onChange={(e) => setCrm({ ...crm, followup_days: e.target.value })} /></Field>
       <Field label="Meses de validez de las tarjetas regalo" hint="Se puede cambiar en cada tarjeta."><input type="number" min="1" max="60" className="input" value={crm.gift_card_months} onChange={(e) => setCrm({ ...crm, gift_card_months: e.target.value })} /></Field>

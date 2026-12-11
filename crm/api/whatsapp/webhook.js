@@ -2,7 +2,7 @@
 // GET: verificación inicial. POST: avisos (firmados con WHATSAPP_APP_SECRET).
 import { dbConfigured, enc, insert, select, update } from '../_lib/db.js'
 import { appointmentParams, parsePayload, replyText, waToPhone } from '../_lib/templates.js'
-import { sendText, validSignature } from '../_lib/whatsapp.js'
+import { phoneIdFor, sendText, validSignature } from '../_lib/whatsapp.js'
 import { loadAppointmentFull } from '../_lib/notify.js'
 
 export const config = { api: { bodyParser: false } }
@@ -38,7 +38,12 @@ export default async function handler(req, res) {
       for (const change of entry.changes || []) {
         const v = change.value || {}
         for (const st of v.statuses || []) await handleStatus(st)
-        for (const msg of v.messages || []) await handleMessage(msg)
+        if (v.messages?.length) {
+          // Cada clínica tiene su número: el mensaje es de la clínica a la que se ha escrito
+          const center = await centerForNumber(v.metadata?.phone_number_id)
+          if (!center) { console.warn('webhook: número sin clínica', v.metadata?.phone_number_id); continue }
+          for (const msg of v.messages) await handleMessage(msg, center)
+        }
       }
     }
   } catch (err) {
@@ -60,29 +65,41 @@ async function handleStatus(st) {
   await update('messages', `wa_message_id=eq.${enc(st.id)}`, patch)
 }
 
-async function handleMessage(msg) {
+async function centerForNumber(phoneNumberId) {
+  if (phoneNumberId) {
+    const [c] = await select('centers', `wa_phone_id=eq.${enc(phoneNumberId)}&select=id,wa_phone_id`)
+    if (c) return c
+  }
+  // Si solo hay un número para todo (reserva), y una sola clínica sin número propio
+  const all = await select('centers', 'active=is.true&select=id,wa_phone_id')
+  const withoutNumber = all.filter((c) => !c.wa_phone_id)
+  if (phoneNumberId && phoneNumberId === process.env.WHATSAPP_PHONE_NUMBER_ID && withoutNumber.length === 1) return withoutNumber[0]
+  return all.length === 1 ? all[0] : null
+}
+
+async function handleMessage(msg, center) {
   const phone = waToPhone(msg.from)
   // Evitar duplicados si Meta reenvía el aviso
   const dup = await select('messages', `wa_message_id=eq.${enc(msg.id)}&select=id`)
   if (dup.length) return
 
-  const [client] = await select('clients', `phone=eq.${enc(phone)}&archived=is.false&select=id,full_name`)
+  const [client] = await select('clients', `phone=eq.${enc(phone)}&center_id=eq.${enc(center.id)}&archived=is.false&select=id,full_name`)
   const buttonPayload = msg.button?.payload || msg.interactive?.button_reply?.id
   const text = msg.text?.body || msg.button?.text || msg.interactive?.button_reply?.title || `[${msg.type}]`
 
   const parsed = parsePayload(buttonPayload)
   if (parsed) {
     const appt = await loadAppointmentFull(parsed.appointmentId)
-    // Solo aceptamos el botón si lo pulsa la propia clienta de la cita
-    if (appt && appt.client?.phone === phone) {
-      await insert('messages', { client_id: appt.client_id, appointment_id: appt.id, direction: 'in', kind: 'reply', wa_message_id: msg.id, phone, body: text, status: 'received' })
+    // Solo aceptamos el botón si lo pulsa la propia clienta de la cita, en el número de su clínica
+    if (appt && appt.client?.phone === phone && appt.center_id === center.id) {
+      await insert('messages', { center_id: appt.center_id, client_id: appt.client_id, appointment_id: appt.id, direction: 'in', kind: 'reply', wa_message_id: msg.id, phone, body: text, status: 'received' })
       await applyAction(parsed.action, appt)
       return
     }
   }
 
   await insert('messages', {
-    client_id: client?.id || null, direction: 'in', kind: 'free',
+    center_id: center.id, client_id: client?.id || null, direction: 'in', kind: 'free',
     wa_message_id: msg.id, phone, body: text, status: 'received',
   })
 }
@@ -107,9 +124,9 @@ async function applyAction(action, appt) {
 }
 
 async function reply(appt, text) {
-  const base = { client_id: appt.client_id, appointment_id: appt.id, direction: 'out', kind: 'reply', phone: appt.client.phone, body: text }
+  const base = { center_id: appt.center_id, client_id: appt.client_id, appointment_id: appt.id, direction: 'out', kind: 'reply', phone: appt.client.phone, body: text }
   try {
-    const waId = await sendText({ phone: appt.client.phone, text })
+    const waId = await sendText({ phone: appt.client.phone, text, phoneId: phoneIdFor(appt.center) })
     await insert('messages', { ...base, wa_message_id: waId, status: 'sent' })
   } catch (err) {
     await insert('messages', { ...base, status: 'failed', error: err.message })

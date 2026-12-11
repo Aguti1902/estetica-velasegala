@@ -24,7 +24,7 @@ export function appointmentParams({ appointment, client, service, center }) {
   return [
     firstName(client?.full_name),
     service?.name || 'tu tratamiento',
-    center?.name || 'Estética Vela-Segalà',
+    center?.brand?.name || center?.name || '',
     formatDateEs(appointment.starts_at, tz),
     formatTimeEs(appointment.starts_at, tz),
   ]

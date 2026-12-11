@@ -1,5 +1,6 @@
 import { ArrowRight, CalendarDays, KeyRound, Mail, MessageCircle, ShieldCheck } from 'lucide-react'
 import BrandMark from '../components/BrandMark'
+import { brandForHost } from '../lib/brands'
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
@@ -35,9 +36,9 @@ export default function LoginPage() {
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:44px_44px]" />
         <div className="relative"><BrandMark height={34} /></div>
         <div className="relative mt-auto max-w-md">
-          <img src="/simbolo-blanco.png" alt="" className="mb-8 h-10 w-auto opacity-90" />
-          <h1 className="text-[40px] leading-[1.05] font-semibold">Todo el centro, en un solo sitio.</h1>
-          <p className="mt-4 text-[15px] leading-relaxed text-[#d4ccc2]">Agenda por cabina, fichas con fotos, bonos, caja y WhatsApp para el equipo del centro.</p>
+          <BrandMark symbol height={40} className="mb-8 opacity-90" />
+          <h1 className="text-[40px] leading-[1.05] font-semibold">Toda la clínica, en un solo sitio.</h1>
+          <p className="mt-4 text-[15px] leading-relaxed text-[#d4ccc2]">Agenda por cabina, fichas con fotos, bonos, caja y WhatsApp para el equipo de {brandForHost().name} en {brandForHost().place}.</p>
           <div className="mt-8 flex flex-wrap gap-2 text-sm text-[#d4ccc2]">
             {[[CalendarDays, 'Agenda sin solapes'], [MessageCircle, 'Recordatorios'], [ShieldCheck, 'Datos protegidos']].map(([Icon, t]) => (
               <span key={t} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5"><Icon size={14} />{t}</span>

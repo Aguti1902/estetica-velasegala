@@ -20,13 +20,13 @@ function fullAppt() {
     ...appointment,
     client: { id: 'c1', full_name: 'Laura Pérez', phone: '+34600111222', whatsapp_opt_in: true },
     service: { name: 'Láser' },
-    center: { name: 'Viladecans', timezone: 'Europe/Madrid' },
+    center: { id: 'cv', name: 'Viladecans', timezone: 'Europe/Madrid', wa_phone_id: '123', brand: { name: 'Clíniques Segalà' } },
   }
 }
 
 beforeEach(() => {
   calls = []
-  appointment = { id: APPT, client_id: 'c1', status: 'confirmed', starts_at: new Date(Date.now() + 20 * 3600e3).toISOString(), notes: null, reminder_sent_at: null }
+  appointment = { id: APPT, center_id: 'cv', client_id: 'c1', status: 'confirmed', starts_at: new Date(Date.now() + 20 * 3600e3).toISOString(), notes: null, reminder_sent_at: null }
   globalThis.fetch = async (url, opts = {}) => {
     const method = opts.method || 'GET'
     const body = opts.body ? JSON.parse(opts.body) : null
@@ -34,6 +34,11 @@ beforeEach(() => {
     const json = (data, status = 200) => new Response(JSON.stringify(data), { status })
     const u = String(url)
     if (u.startsWith('https://graph.facebook.com')) return json({ messages: [{ id: `wamid.${calls.length}` }] })
+    if (u.includes('/rest/v1/centers')) {
+      const all = [{ id: 'cv', wa_phone_id: '123' }, { id: 'cs', wa_phone_id: '456' }]
+      const m = u.match(/wa_phone_id=eq\.([^&]+)/)
+      return json(m ? all.filter((c) => c.wa_phone_id === decodeURIComponent(m[1])) : all)
+    }
     if (u.includes('/rest/v1/messages') && method === 'GET') return json([])
     if (u.includes('/rest/v1/messages')) return json([{ id: 'm' }], 201)
     if (u.includes('/rest/v1/clients')) return json([{ id: 'c1', full_name: 'Laura Pérez' }])
@@ -66,8 +71,8 @@ function webhookReq(payload, secret = 'secreto') {
   return req
 }
 
-const buttonMsg = (payload, from = '34600111222') => ({
-  entry: [{ changes: [{ value: { messages: [{ id: 'wamid.in1', from, type: 'button', button: { payload, text: 'Confirmo' } }] } }] }],
+const buttonMsg = (payload, from = '34600111222', number = '123') => ({
+  entry: [{ changes: [{ value: { metadata: { phone_number_id: number }, messages: [{ id: 'wamid.in1', from, type: 'button', button: { payload, text: 'Confirmo' } }] } }] }],
 })
 
 const { default: webhook } = await import('../api/whatsapp/webhook.js')
@@ -87,6 +92,21 @@ test('webhook: cancelar desde WhatsApp cancela la cita', async () => {
   await webhook(webhookReq(buttonMsg(`CANCEL:${APPT}`)), mockRes())
   assert.equal(appointment.status, 'cancelled')
   assert.match(appointment.cancel_reason, /WhatsApp/)
+})
+
+test('webhook: la respuesta sale del número de su clínica', async () => {
+  await webhook(webhookReq(buttonMsg(`CONFIRM:${APPT}`)), mockRes())
+  const sent = calls.find((c) => c.url.startsWith('https://graph.facebook.com'))
+  assert.match(sent.url, /\/123\/messages$/)
+  const saved = calls.find((c) => c.url.includes('/rest/v1/messages') && c.method === 'POST')
+  assert.equal(saved.body.center_id, 'cv')
+})
+
+test('webhook: un botón pulsado en el número de la otra clínica no toca la cita', async () => {
+  await webhook(webhookReq(buttonMsg(`CANCEL:${APPT}`, '34600111222', '456')), mockRes())
+  assert.equal(appointment.status, 'confirmed')
+  const saved = calls.find((c) => c.url.includes('/rest/v1/messages') && c.method === 'POST')
+  assert.equal(saved.body.center_id, 'cs')
 })
 
 test('webhook: un botón de otra persona no toca la cita', async () => {

@@ -355,7 +355,7 @@ function TemplateModal({ row, onClose }) {
     try { await saveRow('message_templates', { id: row.id, name: form.name, body: form.body, active: form.active }); await s.reload(); onClose() } catch (err) { setError(friendlyError(err)) }
     setBusy(false)
   }
-  const preview = fillTemplate(form.body, { nombre: 'Laura', tratamiento: 'Higiene facial', centro: s.center?.name || 'Vela-Segalà', dia: 'lunes, 11 de enero', hora: '10:00', indicaciones: 'evita el sol 48 h' })
+  const preview = fillTemplate(form.body, { nombre: 'Laura', tratamiento: 'Higiene facial', centro: s.brand.name, dia: 'lunes, 11 de enero', hora: '10:00', indicaciones: 'evita el sol 48 h' })
   return (
     <Modal title="Editar plantilla" onClose={onClose} footer={<><button className="btn-ghost" onClick={onClose}>Cancelar</button><button form="tpl-form" className="btn-primary" disabled={busy}>Guardar</button></>}>
       <form id="tpl-form" onSubmit={submit} className="grid gap-4">

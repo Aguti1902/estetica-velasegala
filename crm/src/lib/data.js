@@ -1,5 +1,16 @@
 import { supabase } from './supabase'
 
+// ── Clínica activa ──────────────────────────
+// Viladecans y Sant Celoni son clínicas independientes: todo lo que se lee y se crea
+// va a la clínica que está elegida en ese momento.
+let activeCenter = null
+export const setActiveCenter = (id) => { activeCenter = id || null }
+export const getActiveCenter = () => activeCenter
+const CENTER_TABLES = new Set(['clients', 'client_categories', 'services', 'products', 'package_types', 'rooms', 'machines',
+  'waitlist', 'commission_settlements', 'time_blocks', 'appointments', 'payments', 'cash_closings', 'gift_cards'])
+/** Filtra una consulta por la clínica activa */
+const inCenter = (q, column = 'center_id') => (activeCenter ? q.eq(column, activeCenter) : q)
+
 /** Lanza el error de Supabase para que lo recoja la pantalla */
 function ok({ data, error }) {
   if (error) throw error
@@ -8,13 +19,14 @@ function ok({ data, error }) {
 
 // ── Configuración ───────────────────────────
 export const loadSettings = async () => {
-  const [catalogs, centers, rooms, machines, services, staff] = await Promise.all([
+  const [catalogs, centers, rooms, machines, services, staff, staffCenters] = await Promise.all([
     loadCatalogs(),
     supabase.from('centers').select('*').order('name'),
     supabase.from('rooms').select('*').order('sort_order').order('name'),
     supabase.from('machines').select('*').order('name'),
     supabase.from('services').select('*').order('category').order('name'),
     supabase.from('staff').select('*').order('full_name'),
+    supabase.from('staff_centers').select('*'),
   ])
   return {
     ...catalogs,
@@ -23,11 +35,13 @@ export const loadSettings = async () => {
     machines: ok(machines),
     services: ok(services),
     staff: ok(staff),
+    staffCenters: ok(staffCenters),
   }
 }
 
 export const saveRow = async (table, row) => {
   const { id, ...rest } = row
+  if (!id && CENTER_TABLES.has(table) && !rest.center_id && activeCenter) rest.center_id = activeCenter
   if (id) return ok(await supabase.from(table).update(rest).eq('id', id).select().single())
   return ok(await supabase.from(table).insert(rest).select().single())
 }
@@ -81,7 +95,7 @@ export const loadClientAppointments = async (clientId) =>
 
 // ── Clientas ────────────────────────────────
 export const searchClients = async (q, { limit = 50, archived = false } = {}) => {
-  let query = supabase.from('clients').select('*').eq('archived', archived).order('full_name').limit(limit)
+  let query = inCenter(supabase.from('clients').select('*').eq('archived', archived).order('full_name').limit(limit))
   const term = q?.trim()
   if (term) {
     const safe = term.replace(/[%,()]/g, ' ')
@@ -116,7 +130,7 @@ export const deleteBlock = (id) => deleteRow('time_blocks', id)
 
 // ── Registro de cambios ─────────────────────
 export const loadAudit = async ({ table, rowId, limit = 100 } = {}) => {
-  let q = supabase.from('audit_log').select('*').order('at', { ascending: false }).limit(limit)
+  let q = inCenter(supabase.from('audit_log').select('*').order('at', { ascending: false }).limit(limit))
   if (table) q = q.eq('table_name', table)
   if (rowId) q = q.eq('row_id', rowId)
   return ok(await q)
@@ -138,12 +152,12 @@ export const loadCatalogs = async () => {
     products: ok(products),
     serviceProducts: ok(serviceProducts),
     templates: ok(templates),
-    appSettings: Object.fromEntries(ok(appSettings).map((r) => [r.key, r.value])),
+    appSettingsRows: ok(appSettings),
   }
 }
 
 export const saveSetting = async (key, value) =>
-  ok(await supabase.from('app_settings').upsert({ key, value, updated_at: new Date().toISOString() }).select().single())
+  ok(await supabase.from('app_settings').upsert({ center_id: activeCenter, key, value, updated_at: new Date().toISOString() }, { onConflict: 'center_id,key' }).select().single())
 
 export const setServiceProducts = async (serviceId, items) => {
   ok(await supabase.from('service_products').delete().eq('service_id', serviceId))
@@ -224,9 +238,9 @@ export const closeCash = async (row) => ok(await supabase.from('cash_closings').
 
 // ── Comisiones ──────────────────────────────
 export const loadCommissions = async ({ from, to, staffId }) => {
-  let q = supabase.from('commission_entries')
-    .select('*, appointment:appointments(starts_at, client:clients(full_name), service:services(name))')
-    .order('earned_at', { ascending: false })
+  let q = inCenter(supabase.from('commission_entries')
+    .select('*, appointment:appointments!inner(center_id, starts_at, client:clients(full_name), service:services(name))')
+    .order('earned_at', { ascending: false }), 'appointment.center_id')
   if (from) q = q.gte('earned_at', from.toISOString())
   if (to) q = q.lt('earned_at', to.toISOString())
   if (staffId) q = q.eq('staff_id', staffId)
@@ -234,11 +248,11 @@ export const loadCommissions = async ({ from, to, staffId }) => {
 }
 
 export const loadSettlements = async () =>
-  ok(await supabase.from('commission_settlements').select('*').order('paid_at', { ascending: false }).limit(100))
+  ok(await inCenter(supabase.from('commission_settlements').select('*').order('paid_at', { ascending: false }).limit(100)))
 
 export const settleCommissions = async ({ staffId, entryIds, amount, from, to, notes }) => {
   const s = ok(await supabase.from('commission_settlements').insert({
-    staff_id: staffId, amount, period_from: from, period_to: to, notes: notes || null,
+    center_id: activeCenter, staff_id: staffId, amount, period_from: from, period_to: to, notes: notes || null,
   }).select().single())
   ok(await supabase.from('commission_entries').update({ settlement_id: s.id }).in('id', entryIds).is('settlement_id', null))
   return s
@@ -252,7 +266,7 @@ export const loadStockMoves = async (productId) =>
 
 // ── Mensajes ────────────────────────────────
 export const loadConversations = async () =>
-  ok(await supabase.from('messages').select('*, client:clients(id, full_name)').order('created_at', { ascending: false }).limit(400))
+  ok(await inCenter(supabase.from('messages').select('*, client:clients(id, full_name)').order('created_at', { ascending: false }).limit(400)))
 
 export const logManualMessage = async ({ clientId, appointmentId, kind, body, phone }) =>
   ok(await supabase.rpc('log_manual_message', { p_client: clientId, p_appointment: appointmentId || null, p_kind: kind, p_body: body, p_phone: phone }))
@@ -265,34 +279,34 @@ export const loadUpcomingAppointments = async ({ centerId, from, to }) =>
     .neq('status', 'cancelled').order('starts_at'))
 
 export const loadBirthdays = async () =>
-  ok(await supabase.from('clients').select('id, full_name, phone, birth_date, whatsapp_opt_in').not('birth_date', 'is', null).eq('archived', false))
+  ok(await inCenter(supabase.from('clients').select('id, full_name, phone, birth_date, whatsapp_opt_in').not('birth_date', 'is', null).eq('archived', false)))
 
 export const loadInactiveClients = async (days) => {
   const limit = new Date(Date.now() - days * 86400e3).toISOString()
-  return ok(await supabase.from('clients').select('id, full_name, phone, last_visit_at, marketing_opt_in, category_id')
+  return ok(await inCenter(supabase.from('clients').select('id, full_name, phone, last_visit_at, marketing_opt_in, category_id'))
     .eq('archived', false).lt('last_visit_at', limit).order('last_visit_at', { ascending: true }).limit(500))
 }
 
 export const loadFutureClientIds = async () => {
-  const rows = ok(await supabase.from('appointments').select('client_id').gte('starts_at', new Date().toISOString()).in('status', ['confirmed', 'pending']))
+  const rows = ok(await inCenter(supabase.from('appointments').select('client_id')).gte('starts_at', new Date().toISOString()).in('status', ['confirmed', 'pending']))
   return new Set(rows.map((r) => r.client_id))
 }
 
 export const loadSentToday = async (kinds) => {
   const from = new Date(); from.setHours(0, 0, 0, 0)
-  return ok(await supabase.from('messages').select('client_id, appointment_id, kind').in('kind', kinds).eq('direction', 'out').gte('created_at', from.toISOString()))
+  return ok(await inCenter(supabase.from('messages').select('client_id, appointment_id, kind')).in('kind', kinds).eq('direction', 'out').gte('created_at', from.toISOString()))
 }
 
 export const loadExpiringPackages = async (days = 30) => {
   const until = new Date(Date.now() + days * 86400e3).toISOString().slice(0, 10)
-  return ok(await supabase.from('client_packages').select('*, client:clients(full_name)').eq('status', 'active').lte('expires_at', until).order('expires_at'))
+  return ok(await inCenter(supabase.from('client_packages').select('*, client:clients!inner(full_name, center_id)'), 'client.center_id').eq('status', 'active').lte('expires_at', until).order('expires_at'))
 }
 
 export const loadStats = async ({ from, to, centerId }) =>
-  ok(await supabase.rpc('stats_overview', { p_from: from.toISOString(), p_to: to.toISOString(), p_center: centerId }))
+  ok(await supabase.rpc('stats_for', { p_from: from.toISOString(), p_to: to.toISOString(), p_center: centerId }))
 
 export const loadWaitlist = async () =>
-  ok(await supabase.from('waitlist').select('*, client:clients(id, full_name, phone), service:services(name)').eq('status', 'waiting').order('created_at'))
+  ok(await inCenter(supabase.from('waitlist').select('*, client:clients(id, full_name, phone), service:services(name)')).eq('status', 'waiting').order('created_at'))
 
 // ── Tickets ─────────────────────────────────
 const TICKET_SELECT = '*, lines:ticket_lines(*, staff:staff(full_name), gift_card:gift_cards(*)), payments(id, amount, method, paid_at, gift_card:gift_cards(code)), client:clients(id, full_name, phone), author:staff!tickets_created_by_fkey(full_name)'
@@ -318,10 +332,10 @@ export const deleteNote = (id) => deleteRow('client_notes', id)
 const GIFT_SELECT = '*, buyer:clients!gift_cards_buyer_client_id_fkey(id, full_name)'
 
 export const findGiftCard = async (code) =>
-  ok(await supabase.from('gift_cards').select(GIFT_SELECT).eq('code', code).maybeSingle())
+  ok(await inCenter(supabase.from('gift_cards').select(GIFT_SELECT)).eq('code', code).maybeSingle())
 
 export const loadGiftCards = async ({ q, status } = {}) => {
-  let query = supabase.from('gift_cards').select(GIFT_SELECT).order('issued_at', { ascending: false }).limit(300)
+  let query = inCenter(supabase.from('gift_cards').select(GIFT_SELECT).order('issued_at', { ascending: false }).limit(300))
   if (status && status !== 'todas' && status !== 'caducada') query = query.eq('status', status)
   if (status === 'caducada') query = query.eq('status', 'activa').lt('expires_at', new Date().toISOString().slice(0, 10))
   const term = q?.trim().replace(/[%,()]/g, ' ')
@@ -333,3 +347,12 @@ export const loadGiftCardMoves = async (cardId) =>
   ok(await supabase.from('gift_card_moves').select('*, ticket:tickets(number)').eq('gift_card_id', cardId).order('created_at', { ascending: false }))
 
 export const updateGiftCard = async (id, changes) => ok(await supabase.from('gift_cards').update(changes).eq('id', id).select(GIFT_SELECT).single())
+
+// ── Equipo por clínica ──────────────────────
+export const setStaffCenters = async (staffId, wanted, manageable) => {
+  const current = new Set(ok(await supabase.from('staff_centers').select('center_id').eq('staff_id', staffId)).map((r) => r.center_id))
+  for (const c of manageable) {
+    if (wanted.includes(c) && !current.has(c)) ok(await supabase.from('staff_centers').insert({ staff_id: staffId, center_id: c }))
+    if (!wanted.includes(c) && current.has(c)) ok(await supabase.from('staff_centers').delete().eq('staff_id', staffId).eq('center_id', c))
+  }
+}

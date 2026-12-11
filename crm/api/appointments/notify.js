@@ -1,6 +1,6 @@
 // POST /api/appointments/notify  { appointmentId, kind: 'confirmation' | 'reminder' }
 // Lo llama la agenda al crear una cita (o recepción para reenviar el aviso).
-import { dbConfigured, staffFromRequest } from '../_lib/db.js'
+import { dbConfigured, staffWorksIn, staffFromRequest } from '../_lib/db.js'
 import { loadAppointmentFull, notifyAppointment } from '../_lib/notify.js'
 
 export default async function handler(req, res) {
@@ -17,7 +17,7 @@ export default async function handler(req, res) {
 
   try {
     const appt = await loadAppointmentFull(appointmentId)
-    if (!appt) return res.status(404).json({ error: 'No encuentro la cita' })
+    if (!appt || !(await staffWorksIn(staff, appt.center_id))) return res.status(404).json({ error: 'No encuentro la cita' })
     const result = await notifyAppointment(appt, kind)
     return res.status(200).json(result)
   } catch (err) {

@@ -12,7 +12,7 @@ export function varsFor({ client, appointment, service, center }) {
   return {
     nombre: first,
     tratamiento: service?.name || 'tu tratamiento',
-    centro: center?.name || 'Estética Vela-Segalà',
+    centro: center?.brand?.name || center?.name || '',
     dia: day,
     hora: appointment ? fmtTime(appointment.starts_at) : '',
     indicaciones: '',

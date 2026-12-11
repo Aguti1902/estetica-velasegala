@@ -114,6 +114,7 @@ function MenuItem({ icon: Icon, children, onClick, danger }) {
 }
 
 function PayPendingModal({ ticket, onClose, onDone }) {
+  const s = useSettings()
   const pending = Math.round((Number(ticket.total) - Number(ticket.paid)) * 100) / 100
   const sellsGift = (ticket.lines || []).some((l) => l.kind === 'tarjeta_regalo')
   const [rows, setRows] = useState([{ method: 'tarjeta', amount: amountInput(pending), touched: true }])
@@ -124,7 +125,7 @@ function PayPendingModal({ ticket, onClose, onDone }) {
     if (err) return setError(err)
     setBusy(true); setError('')
     try {
-      for (const p of paymentsPayload(rows)) await payTicket(ticket.id, p)
+      for (const p of paymentsPayload(rows, s.brand.giftPrefix)) await payTicket(ticket.id, p)
       onDone()
     } catch (e) { setError(friendlyError(e)) }
     setBusy(false)
