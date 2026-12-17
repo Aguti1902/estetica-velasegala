@@ -41,6 +41,8 @@ export default function ContactPage() {
         source: 'contact_page',
       })
       setSubmitted(true)
+      window.dataLayer = window.dataLayer || []
+      window.dataLayer.push({ event: 'form_submit', form_name: 'contacto' })
     } catch (err) {
       setSubmitError(err.message || 'Error al enviar')
     } finally {

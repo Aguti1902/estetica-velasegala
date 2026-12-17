@@ -5,6 +5,15 @@ import { useLang } from '../context/LanguageContext'
 
 const STORAGE_KEY = 'cookie-consent'
 
+// Avisa a Google (Tag Manager) de la decisión de cookies del usuario
+function sendConsent(granted) {
+  const value = granted ? 'granted' : 'denied'
+  window.dataLayer = window.dataLayer || []
+  function gtag() { window.dataLayer.push(arguments) }
+  gtag('consent', 'update', { ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value })
+  window.dataLayer.push({ event: 'cambio_cookies', cookie_consent: granted ? 'accepted' : 'rejected' })
+}
+
 const content = {
   es: {
     text: 'Utilizamos cookies propias y de terceros para mejorar tu experiencia y analizar el uso de nuestra web. Puedes aceptar todas las cookies o rechazar las no esenciales.',
@@ -33,11 +42,13 @@ export default function CookieBanner() {
 
   const handleAccept = () => {
     localStorage.setItem(STORAGE_KEY, 'accepted')
+    sendConsent(true)
     setVisible(false)
   }
 
   const handleReject = () => {
     localStorage.setItem(STORAGE_KEY, 'rejected')
+    sendConsent(false)
     setVisible(false)
   }
 
