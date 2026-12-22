@@ -257,7 +257,7 @@ function ServiceModal({ row, onClose }) {
     price: row?.price ?? '', machine_id: row?.machine_id || '', color: row?.color || '#8b6a48',
     booksy_service_id: row?.booksy_service_id || '', active: row?.active ?? true,
     pre_instructions: row?.pre_instructions || '', post_instructions: row?.post_instructions || '',
-    online_booking: row?.online_booking ?? false, online_description: row?.online_description || '',
+    online_booking: row?.online_booking ?? true, online_description: row?.online_description || '',
     commission_pct: row?.commission_pct ?? '',
   })
   const [items, setItems] = useState(() => (row ? s.serviceProducts.filter((x) => x.service_id === row.id).map((x) => ({ product_id: x.product_id, qty: x.qty })) : []))
@@ -553,8 +553,8 @@ function AiTab() {
           </Field>
         </div>
         <div className="rounded-[10px] bg-subtle px-4 py-3 text-sm">
-          <b>Puede reservar por WhatsApp {bookable.length === 1 ? '1 tratamiento' : `${bookable.length} tratamientos`}.</b>{' '}
-          <span className="text-muted">{bookable.length ? bookable.slice(0, 6).map((x) => x.name).join(', ') + (bookable.length > 6 ? '…' : '') : 'Ninguno todavía'}. Se elige en cada tratamiento con «Se puede reservar desde la web y por WhatsApp». El resto lo explica y lo pasa a recepción.</span>
+          <b>Puede reservar por WhatsApp {bookable.length === 1 ? '1 tratamiento' : `${bookable.length} tratamientos`}: todos los del catálogo.</b>{' '}
+          <span className="text-muted">Si alguno no se quiere ofrecer, se desmarca en Tratamientos («Se puede reservar desde la web y por WhatsApp»). Esos los explica y los pasa a recepción.</span>
         </div>
         <div className="flex items-center gap-3"><button className="btn-primary" disabled={busy}>Guardar</button>{msg && <span className="text-sm text-emerald-700">{msg}</span>}</div>
         <ErrorBox error={error} />

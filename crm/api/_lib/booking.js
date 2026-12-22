@@ -8,13 +8,13 @@ export const tzOf = (center) => center?.timezone || 'Europe/Madrid'
 export const dateKeyIn = (date, tz = 'Europe/Madrid') => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(date))
 
 /** Huecos libres de un día. ignoreAppointmentId: la cita que se está cambiando no se cuenta como ocupada */
-export async function slotsForDay(center, service, dateKey, { ignoreAppointmentId = null, now = new Date() } = {}) {
+export async function slotsForDay(center, service, dateKey, { ignoreAppointmentId = null, now = new Date(), rules = center.booking_rules } = {}) {
   const { from, to } = dayBounds(dateKey)
   const [roomIds, all] = await Promise.all([activeRooms(center.id), busyBetween(center.id, from, to)])
   const busy = ignoreAppointmentId ? all.filter((b) => b.id !== ignoreAppointmentId) : all
   const slots = freeSlots({
     date: dateKey, openingHours: center.opening_hours, duration: service.duration_min, roomIds,
-    machineId: service.machine_id, busy, rules: center.booking_rules, tz: tzOf(center), now,
+    machineId: service.machine_id, busy, rules, tz: tzOf(center), now,
   })
   return { slots, roomIds, busy }
 }
@@ -28,3 +28,6 @@ export async function freeRoomAt(center, service, start, opts = {}) {
 
 /** La base de datos impide solapes: este es el error que da si alguien ha reservado a la vez */
 export const isOverlapError = (err) => err?.code === '23P01' || /bloqueo|solap|overlap|exclusion/i.test(err?.message || '')
+
+/** Reglas para el equipo: puede reservar con poca antelación y más lejos que la web */
+export const staffRules = (center) => ({ ...(center.booking_rules || {}), min_notice_minutes: 0, max_days_ahead: 730 })

@@ -301,11 +301,11 @@ export function toModelMessages(history) {
   return { messages: msgs, earlier: before.slice(-3) }
 }
 
-export async function callClaude({ system, messages, tools }) {
+export async function callClaude({ system, messages, tools, maxTokens = 1024, modelName = model() }) {
   const res = await fetch(API, {
     method: 'POST',
     headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: model(), max_tokens: 1024, system, tools, messages }),
+    body: JSON.stringify({ model: modelName, max_tokens: maxTokens, system, tools, messages }),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data?.error?.message || `La IA respondió ${res.status}`)

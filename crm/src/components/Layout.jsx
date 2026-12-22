@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BarChart3, Boxes, CalendarDays, ChevronsUpDown, Gift, LayoutDashboard, LogOut, Menu, MessageCircle,
-  Percent, Plus, Search, Settings, Users, Wallet, X,
+  Percent, Plus, Search, Settings, Sparkles, Users, Wallet, X,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -11,6 +11,7 @@ import CommandPalette from './CommandPalette'
 import BrandMark from './BrandMark'
 import { Avatar, ErrorBox, Spinner } from './ui'
 import { DEMO, resetDemoData } from '../lib/supabase'
+import AssistantPanel from './AssistantPanel'
 
 const GROUPS = [
   {
@@ -48,11 +49,13 @@ export default function Layout({ children }) {
   const location = useLocation()
   const [openFor, setOpenFor] = useState(null) // ruta en la que se abrió el menú móvil
   const [palette, setPalette] = useState(false)
+  const [assistant, setAssistant] = useState(false)
   const open = openFor === location.pathname
 
   useEffect(() => {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((v) => !v) }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); setAssistant((v) => !v) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -91,6 +94,14 @@ export default function Layout({ children }) {
         <Search size={15} />
         <span className="flex-1">Buscar…</span>
         <kbd className="rounded border border-night-line px-1.5 font-mono text-[11px]">⌘K</kbd>
+      </button>
+      <button
+        onClick={() => setAssistant(true)}
+        className="mx-3 mb-3 flex items-center gap-2 rounded-[9px] border border-sand/30 bg-sand/10 px-3 py-2 text-left text-sm text-[#e6d3b8] transition hover:border-sand/60 hover:text-white"
+      >
+        <Sparkles size={15} />
+        <span className="flex-1">Asistente</span>
+        <kbd className="rounded border border-sand/30 px-1.5 font-mono text-[11px]">⌘J</kbd>
       </button>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
@@ -146,7 +157,10 @@ export default function Layout({ children }) {
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-night-line bg-night px-4 py-3 text-white md:hidden">
         <button onClick={() => setOpenFor(location.pathname)} aria-label="Abrir menú" className="rounded-lg p-1.5 hover:bg-white/10"><Menu size={20} /></button>
         <BrandMark height={20} />
-        <button onClick={() => setPalette(true)} aria-label="Buscar" className="rounded-lg p-1.5 hover:bg-white/10"><Search size={20} /></button>
+        <span className="flex gap-1">
+          <button onClick={() => setAssistant(true)} aria-label="Asistente" className="rounded-lg p-1.5 text-sand hover:bg-white/10"><Sparkles size={20} /></button>
+          <button onClick={() => setPalette(true)} aria-label="Buscar" className="rounded-lg p-1.5 hover:bg-white/10"><Search size={20} /></button>
+        </span>
       </header>
       {open && (
         <div className="fixed inset-0 z-40 md:hidden">
@@ -181,6 +195,7 @@ export default function Layout({ children }) {
       </button>
 
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
+      {assistant && settings.center && <AssistantPanel key={settings.center.id} onClose={() => setAssistant(false)} />}
     </div>
   )
 }

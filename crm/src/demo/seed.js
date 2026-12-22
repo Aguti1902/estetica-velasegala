@@ -94,10 +94,10 @@ export async function seedDemo(db) {
     const rooms = {}
     for (const [i, n] of roomNames.entries()) rooms[n] = (await one('insert into public.rooms (center_id, name, sort_order) values ($1,$2,$3) returning id', [center, n, i])).id
     const services = []
-    for (const [i, [area, category, name, dur, price, machine, online, desc]] of catalog(c).entries()) {
+    for (const [i, [area, category, name, dur, price, machine, , desc]] of catalog(c).entries()) {
       const row = await one(`insert into public.services (center_id, area, category, name, duration_min, price, machine_id, color, online_booking, online_description, pre_instructions, post_instructions, commission_pct)
         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`, [center, area, category, name, dur, price, machine ? machines[machine] : null,
-        COLORS[area][i % COLORS[area].length], online, desc || null,
+        COLORS[area][i % COLORS[area].length], true, desc || null,
         machine === 'laser' ? 'Rasura la zona 24 h antes y evita el sol estos días.' : area === 'medicina' ? 'Evita el alcohol y los antiinflamatorios las 24 h previas.' : null,
         machine === 'laser' ? 'Nada de sol, sauna ni deporte intenso durante 48 h.' : area === 'medicina' ? 'No masajees la zona y evita el ejercicio intenso hoy.' : 'Usa protector solar los próximos días.',
         area === 'medicina' ? 5 : null])

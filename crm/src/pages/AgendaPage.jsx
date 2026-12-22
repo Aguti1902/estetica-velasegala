@@ -49,6 +49,12 @@ export default function AgendaPage() {
   const [version, setVersion] = useState(0)
   const reload = useCallback(() => setVersion((v) => v + 1), [])
 
+  // Si el asistente cambia citas, la agenda se refresca
+  useEffect(() => {
+    window.addEventListener('crm:changed', reload)
+    return () => window.removeEventListener('crm:changed', reload)
+  }, [reload])
+
   useEffect(() => {
     if (!center) return
     let cancelled = false
