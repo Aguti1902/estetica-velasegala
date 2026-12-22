@@ -181,7 +181,7 @@ function CenterModal({ row, onClose }) {
   const [form, setForm] = useState({
     name: row?.name || '', address: row?.address || '', phone: row?.phone || '', active: row?.active ?? true,
     slug: row?.slug || '', brand_name: row?.brand?.name || '', website: row?.website || '', email: row?.email || '',
-    gift_prefix: row?.brand?.gift_prefix || '', booking_enabled: row?.booking_enabled ?? false, wa_phone_id: row?.wa_phone_id || '',
+    gift_prefix: row?.brand?.gift_prefix || '', booking_enabled: row?.booking_enabled ?? false, wa_phone_id: row?.wa_phone_id || '', review_url: row?.review_url || '',
     hours: Object.fromEntries(WEEKDAYS.map((_, i) => [String(i + 1), formatDayHours(row?.opening_hours?.[String(i + 1)] ?? (i < 5 ? [['09:00', '20:30']] : []))])),
   })
   function submit(e) {
@@ -199,7 +199,7 @@ function CenterModal({ row, onClose }) {
       ...(row ? { id: row.id } : { slug: form.slug.trim().toLowerCase() || null }),
       name: form.name.trim(), address: form.address || null, phone: form.phone || null, active: form.active, opening_hours,
       website: form.website.trim() || null, email: form.email.trim() || null, booking_enabled: form.booking_enabled,
-      wa_phone_id: form.wa_phone_id.trim() || null,
+      wa_phone_id: form.wa_phone_id.trim() || null, review_url: form.review_url.trim() || null,
       brand: { ...(row?.brand || {}), name: form.brand_name.trim() || null, gift_prefix: prefix || null },
     })
   }
@@ -215,6 +215,7 @@ function CenterModal({ row, onClose }) {
         <Field label="Dirección" className="sm:col-span-2"><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
         <Field label="Prefijo de las tarjetas regalo" hint="2 letras: SG-XXXX-XXXX."><input className="input uppercase" maxLength={2} value={form.gift_prefix} onChange={(e) => setForm({ ...form, gift_prefix: e.target.value })} placeholder="SG" /></Field>
         <Field label="Número de WhatsApp en Meta" hint="Lo da Meta al conectar el número oficial de la clínica."><input className="input" value={form.wa_phone_id} onChange={(e) => setForm({ ...form, wa_phone_id: e.target.value })} placeholder="Identificador del número" /></Field>
+        <Field label="Enlace para dejar reseña en Google" className="sm:col-span-2" hint="Se envía a las clientas que valoran su visita con un 4 o un 5. Está en el perfil de Google de la clínica → «Pedir reseñas»."><input className="input" value={form.review_url} onChange={(e) => setForm({ ...form, review_url: e.target.value })} placeholder="https://g.page/r/…/review" /></Field>
         <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.booking_enabled} onChange={(e) => setForm({ ...form, booking_enabled: e.target.checked })} /> Reserva online activa en la web de la clínica</label>
         <div className="sm:col-span-2">
           <span className="label">Horario</span>
@@ -265,7 +266,7 @@ function ServiceModal({ row, onClose }) {
     booksy_service_id: row?.booksy_service_id || '', active: row?.active ?? true,
     pre_instructions: row?.pre_instructions || '', post_instructions: row?.post_instructions || '',
     online_booking: row?.online_booking ?? true, online_description: row?.online_description || '',
-    commission_pct: row?.commission_pct ?? '', vat_rate: String(row?.vat_rate ?? 21),
+    commission_pct: row?.commission_pct ?? '', vat_rate: String(row?.vat_rate ?? 21), recall_days: row?.recall_days ?? '',
   })
   const [items, setItems] = useState(() => (row ? s.serviceProducts.filter((x) => x.service_id === row.id).map((x) => ({ product_id: x.product_id, qty: x.qty })) : []))
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -279,6 +280,7 @@ function ServiceModal({ row, onClose }) {
       pre_instructions: form.pre_instructions || null, post_instructions: form.post_instructions || null,
       online_booking: form.online_booking, online_description: form.online_description.trim() || null,
       commission_pct: form.commission_pct === '' ? null : Number(form.commission_pct), vat_rate: Number(form.vat_rate),
+      recall_days: form.recall_days === '' ? null : Number(form.recall_days),
     }, { keepOpen: true })
     if (saved) {
       try { await setServiceProducts(saved.id, items); await s.reload(); onClose() } catch (err) { setError(friendlyError(err)) }
@@ -310,6 +312,7 @@ function ServiceModal({ row, onClose }) {
             {s.machines.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </Field>
+        <Field label="Recordar volver a los… (días)" hint="Ej.: toxina 120, rellenos 365. Ese día le llega un WhatsApp para pedir cita. Vacío = no se recuerda."><input type="number" min="7" max="730" className="input" value={form.recall_days} onChange={set('recall_days')} /></Field>
         <Field label="Comisión (%)" hint="Si lo dejas vacío, se usa el % de cada profesional."><input type="number" min="0" max="100" step="0.5" className="input" value={form.commission_pct} onChange={set('commission_pct')} /></Field>
         <Field label="Código en Booksy" hint="Se rellena al conectar Booksy."><input className="input" value={form.booksy_service_id} onChange={set('booksy_service_id')} /></Field>
         <Field label="Indicaciones antes del tratamiento" className="sm:col-span-2" hint="Se mandan por WhatsApp el día antes."><textarea className="input min-h-16" value={form.pre_instructions} onChange={set('pre_instructions')} placeholder="Ej.: rasurar la zona 24 h antes, no tomar el sol…" /></Field>

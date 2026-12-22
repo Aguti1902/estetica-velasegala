@@ -4,7 +4,8 @@ import { dbConfigured, enc, insert, select, update } from '../_lib/db.js'
 import { appointmentParams, parsePayload, replyText, waToPhone } from '../_lib/templates.js'
 import { phoneIdFor, sendText, validSignature } from '../_lib/whatsapp.js'
 import { loadAppointmentFull } from '../_lib/notify.js'
-import { afterResponse, aiHandleIncoming } from '../_lib/aiReply.js'
+import { afterResponse, aiHandleIncoming, touchConversation } from '../_lib/aiReply.js'
+import { handleRating } from '../_lib/ratings.js'
 
 export const config = { api: { bodyParser: false } }
 
@@ -104,6 +105,14 @@ async function handleMessage(msg, center) {
     center_id: center.id, client_id: client?.id || null, direction: 'in', kind: 'free',
     wa_message_id: msg.id, phone, body: text, status: 'received',
   })
+
+  // ¿Es la nota (1 a 5) que pedimos en el seguimiento? Se guarda y se contesta sin pasar por la IA
+  if (msg.type === 'text' || msg.button || msg.interactive) {
+    try {
+      if (client) await touchConversation(center.id, phone, client.id)
+      if (await handleRating({ center, phone, client, text })) return
+    } catch (err) { console.error('webhook rating', err) }
+  }
 
   // La IA contesta si está activada y la conversación no la lleva recepción
   await afterResponse(aiHandleIncoming({ center, phone, client, msgId: msg.id }).catch((err) => console.error('webhook ai', err)))

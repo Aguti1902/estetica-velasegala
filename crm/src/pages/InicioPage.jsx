@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
 import { Link } from 'react-router-dom'
 import {
-  ArrowUpRight, Cake, CalendarCheck2, CalendarClock, Clock3, Euro, Hourglass, PackageX, Ticket, TrendingUp, UserRoundX, Users,
+  ArrowUpRight, Cake, CalendarCheck2, CalendarClock, Clock3, Euro, Hourglass, PackageX, Ticket, TrendingUp, UserRoundX, Users, HeartCrack,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -139,6 +140,7 @@ export default function InicioPage() {
           <Panel icon={Cake} tone="rose" title="Cumpleaños de hoy" to="/mensajes" items={data.birthdays.map((c) => ({ id: c.id, text: c.full_name, link: `/clientas/${c.id}` }))} empty="Nadie cumple años hoy." />
           <Panel icon={UserRoundX} tone="amber" title={`Sin venir más de ${s.crmSettings.inactive_days} días`} to="/mensajes" count={data.inactive.length}
             items={data.inactive.slice(0, 4).map((c) => ({ id: c.id, text: c.full_name, meta: fmtDate(c.last_visit_at), link: `/clientas/${c.id}` }))} empty="Ninguna clienta inactiva." />
+          <AtRiskPanel />
           <Panel icon={Ticket} tone="accent" title="Bonos que caducan en 30 días" count={data.expiring.length} items={data.expiring.slice(0, 4).map((p) => ({ id: p.id, text: p.client?.full_name || p.name, meta: fmtDate(p.expires_at), link: `/clientas/${p.client_id}` }))} empty="Ninguno." />
           <Panel icon={PackageX} tone="slate" title="Stock bajo" to="/inventario" items={data.lowStock.map((p) => ({ id: p.id, text: p.name, meta: `${Number(p.stock)} ${p.unit}` }))} empty="Todo el stock está bien." />
           <Panel icon={Users} tone="sky" title="Lista de espera" items={data.waitlist.slice(0, 4).map((w) => ({ id: w.id, text: w.client?.full_name, meta: w.service?.name, link: `/clientas/${w.client_id}` }))} empty="Nadie en espera." />
@@ -169,5 +171,22 @@ function Panel({ icon: Icon, tone, title, items, empty, to, count }) {
         </ul>
       )}
     </section>
+  )
+}
+
+/** Clientas que tardan bastante más de lo que suelen en volver: llamarlas antes de perderlas */
+function AtRiskPanel() {
+  const s = useSettings()
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    let off = false
+    supabase.rpc('clients_at_risk', { p_center: s.center.id, p_limit: 30 }).then(({ data }) => { if (!off) setRows(Array.isArray(data) ? data : []) })
+    return () => { off = true }
+  }, [s.center.id])
+  if (!rows) return null
+  return (
+    <Panel icon={HeartCrack} tone="rose" title="En riesgo de perderse" count={rows.length}
+      items={rows.slice(0, 4).map((c) => ({ id: c.client_id, text: c.full_name, meta: `solía venir cada ${c.every_days} d`, link: `/clientas/${c.client_id}` }))}
+      empty="Todas vienen a su ritmo." />
   )
 }

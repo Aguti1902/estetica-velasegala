@@ -8,7 +8,7 @@ import {
   loadConversations, loadFutureClientIds, loadWaConversations, setConversationOwner, loadInactiveClients, loadUpcomingReminders, loadWaStats,
   logManualMessage, saveRow, searchClients,
 } from '../lib/data'
-import { callApi } from '../lib/supabase'
+import { callApi, supabase } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { addMinutes, fmtDate, fmtDateTime, fmtTime, startOfDay } from '../lib/format'
 import { fillTemplate, varsFor, waLink } from '../lib/messages'
@@ -36,12 +36,14 @@ export default function MensajesPage() {
 // ── Resumen: cifras y envíos automáticos ─────
 const KIND_LABEL = {
   confirmation: 'Confirmación al reservar', reminder: 'Recordatorio de la cita', pre: 'Indicaciones antes', post: 'Cuidados después',
-  followup: 'Seguimiento', birthday: 'Cumpleaños', reactivation: 'Reactivación', campaign: 'Campañas', free: 'Respuestas', cancellation: 'Cancelaciones',
+  followup: 'Seguimiento', waitlist: 'Lista de espera', recall: 'Retoques', review: 'Valoraciones', birthday: 'Cumpleaños', reactivation: 'Reactivación', campaign: 'Campañas', free: 'Respuestas', cancellation: 'Cancelaciones',
 }
 const AUTO = [
   ['pre', 'Indicaciones antes del tratamiento', 'El día antes a las 10:00, si el tratamiento tiene indicaciones.'],
   ['post', 'Cuidados después del tratamiento', 'Al terminar la cita, si el tratamiento tiene cuidados.'],
-  ['followup', 'Seguimiento después de la visita', 'A los días que pongas en Ajustes → General, a las 11:00.'],
+  ['followup', 'Seguimiento y valoración de la visita', 'A los días que pongas en Ajustes → General, a las 11:00. Si contesta 4 o 5 se le pide reseña en Google; si contesta 3 o menos, pasa a recepción.'],
+  ['waitlist', 'Hueco libre para la lista de espera', 'Cuando alguien cancela, se ofrece el hueco a las 3 primeras de la lista de espera de ese tratamiento.'],
+  ['recall', 'Recordatorio de retoque', 'A los días que pongas en cada tratamiento (Ajustes → Tratamientos), a las 11:00, si no ha pedido cita. Solo con promociones aceptadas.'],
   ['birthday', 'Felicitación de cumpleaños', 'El día de su cumpleaños a las 10:00. Solo a quien acepta promociones.'],
   ['reactivation', 'Reactivación', 'Los martes a las 11:00, a quien no viene hace tiempo y no tiene cita (máx. 25). Solo con promociones aceptadas.'],
 ]
@@ -185,6 +187,8 @@ function SummaryTab() {
           </ul>
         )}
       </section>
+
+      <RatingsCard days={Number(PERIODS.find((x) => x[0] === period)?.[2]) || 1} />
 
       <section className="card p-5">
         <h3 className="font-semibold">Envíos automáticos</h3>
@@ -486,5 +490,38 @@ function TemplateModal({ row, onClose }) {
         <ErrorBox error={error} />
       </form>
     </Modal>
+  )
+}
+
+/** Cómo valoran las clientas su visita (respuesta al seguimiento por WhatsApp) */
+function RatingsCard({ days }) {
+  const s = useSettings()
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    let off = false
+    const from = new Date(Date.now() - Math.max(days, 1) * 86400e3)
+    supabase.from('visit_ratings').select('id, rating, review_asked, created_at, client:clients(id, full_name)').eq('center_id', s.center.id)
+      .gte('created_at', from.toISOString()).order('created_at', { ascending: false }).limit(500)
+      .then(({ data }) => { if (!off) setRows(data || []) })
+    return () => { off = true }
+  }, [days, s.center.id])
+  if (!rows) return null
+  const avg = rows.length ? rows.reduce((t, r) => t + r.rating, 0) / rows.length : 0
+  const low = rows.filter((r) => r.rating <= 3)
+  return (
+    <section className="card p-5">
+      <h3 className="font-semibold">Valoración de las visitas</h3>
+      {rows.length === 0 ? <p className="mt-1 text-[13px] text-muted">Aún no hay valoraciones en este periodo. Llegan cuando las clientas contestan del 1 al 5 al mensaje de seguimiento.{!s.center?.review_url ? ' Pon el enlace de reseñas de Google en Ajustes → Clínica para pedírselas a las contentas.' : ''}</p> : (
+        <div className="mt-3 grid gap-4 sm:grid-cols-3">
+          <div><p className="text-[13px] text-muted">Nota media</p><p className="text-2xl font-semibold tabular">{avg.toLocaleString('es-ES', { maximumFractionDigits: 1 })} <span className="text-base text-muted">/ 5</span></p><p className="text-xs text-muted">{rows.length} valoraciones</p></div>
+          <div><p className="text-[13px] text-muted">Reseñas pedidas en Google</p><p className="text-2xl font-semibold tabular">{rows.filter((r) => r.review_asked).length}</p></div>
+          <div><p className="text-[13px] text-muted">Para llamar (3 o menos)</p>
+            {low.length === 0 ? <p className="text-2xl font-semibold">0</p> : (
+              <ul className="mt-1 space-y-0.5 text-sm">{low.slice(0, 4).map((r) => <li key={r.id}><Link to={`/clientas/${r.client?.id}`} className="hover:underline">{r.client?.full_name}</Link> <span className="text-red-600">· {r.rating}</span></li>)}</ul>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }

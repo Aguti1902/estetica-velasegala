@@ -46,8 +46,8 @@ export const ASSISTANT_TOOLS = [
   },
   {
     name: 'listas',
-    description: 'Listas para actuar: cumpleaños (próximos días), clientas inactivas (sin venir X días), bonos que caducan, tarjetas regalo que caducan, stock bajo, tickets con cobro pendiente, lista de espera, conversaciones de WhatsApp que necesitan a recepción.',
-    input_schema: obj({ tipo: { type: 'string', enum: ['cumpleanos', 'inactivas', 'bonos_caducan', 'tarjetas_caducan', 'stock_bajo', 'pendiente_cobro', 'lista_espera', 'whatsapp_pendiente'] }, dias: { type: 'integer' } }, ['tipo']),
+    description: 'Listas para actuar: cumpleaños (próximos días), clientas inactivas (sin venir X días), clientas en riesgo (tardan más de lo que suelen en volver), valoraciones bajas de las visitas, presupuestos pendientes, bonos que caducan, tarjetas regalo que caducan, stock bajo, tickets con cobro pendiente, lista de espera, conversaciones de WhatsApp que necesitan a recepción.',
+    input_schema: obj({ tipo: { type: 'string', enum: ['cumpleanos', 'inactivas', 'en_riesgo', 'valoraciones_bajas', 'presupuestos_pendientes', 'bonos_caducan', 'tarjetas_caducan', 'stock_bajo', 'pendiente_cobro', 'lista_espera', 'whatsapp_pendiente'] }, dias: { type: 'integer' } }, ['tipo']),
   },
 ]
 
@@ -261,6 +261,19 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
           const since = new Date(now().getTime() - (n || 90) * 86400e3).toISOString()
           const rows = await db.select('clients', `center_id=eq.${c}&archived=is.false&last_visit_at=lt.${enc(since)}&order=last_visit_at.desc&limit=60&select=id,full_name,phone,last_visit_at,marketing_opt_in`)
           return { sin_venir_dias: n || 90, mostradas: rows.length, clientas: rows.map((r) => ({ clienta_id: r.id, nombre: r.full_name, ultima_visita: fmtDay(r.last_visit_at, tz), acepta_promociones: r.marketing_opt_in })) }
+        }
+        case 'en_riesgo': {
+          const rows = await db.rpc('clients_at_risk', { p_center: center.id, p_limit: 40 })
+          return { clientas: (rows || []).map((r) => ({ clienta_id: r.client_id, nombre: r.full_name, visitas: r.visits, solia_venir_cada_dias: r.every_days, ultima_visita: r.last_visit, dias_sin_venir: r.days_since, acepta_promociones: r.marketing_opt_in })) }
+        }
+        case 'valoraciones_bajas': {
+          const since = new Date(now().getTime() - (n || 30) * 86400e3).toISOString()
+          const rows = await db.select('visit_ratings', `center_id=eq.${c}&rating=lte.3&created_at=gte.${enc(since)}&order=created_at.desc&limit=40&select=rating,created_at,client:clients(id,full_name,phone)`)
+          return { valoraciones: rows.map((r) => ({ clienta: r.client?.full_name, clienta_id: r.client?.id, nota: r.rating, cuando: fmtDay(r.created_at, tz) })) }
+        }
+        case 'presupuestos_pendientes': {
+          const rows = await db.select('quotes', `center_id=eq.${c}&status=in.(pendiente,aceptado)&order=created_at.desc&limit=40&select=number,title,total,status,valid_until,created_at,client:clients(id,full_name)`)
+          return { presupuestos: rows.map((q) => ({ numero: q.number, titulo: q.title, total: Number(q.total), estado: q.status === 'aceptado' ? 'aceptado, falta hacer el tratamiento' : 'pendiente de aceptar', valido_hasta: q.valid_until, clienta: q.client?.full_name, clienta_id: q.client?.id })) }
         }
         case 'bonos_caducan': {
           const rows = await db.select('client_packages', `status=eq.active&expires_at=lte.${addDays(t, n || 30)}&expires_at=gte.${t}&order=expires_at&limit=60&select=name,sessions_total,expires_at,uses:package_uses(id),client:clients!inner(id,full_name,center_id)&client.center_id=eq.${c}`)

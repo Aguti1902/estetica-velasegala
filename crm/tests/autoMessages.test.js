@@ -72,3 +72,41 @@ test('si WhatsApp falla, queda anotado como error', async () => {
   assert.ok(tables.messages.length > 0)
   assert.ok(tables.messages.every((m) => m.status === 'failed' && m.error === 'Plantilla no aprobada'))
 })
+
+test('si alguien cancela, se ofrece el hueco a la lista de espera (una vez)', async () => {
+  const { tables, sent, send } = setup()
+  tables.appointments.push({ id: 'a9', center_id: CV, client_id: 'k2', service_id: 's1', status: 'cancelled', cancelled_at: '2026-12-15T09:00:00Z', starts_at: '2026-12-17T16:00:00Z', ends_at: '2026-12-17T17:00:00Z' })
+  tables.waitlist = [
+    { id: 'w1', center_id: CV, client_id: 'k3', service_id: 's1', status: 'waiting', offered_at: null, created_at: '2026-12-01' },
+    { id: 'w2', center_id: CV, client_id: 'k2', service_id: 's1', status: 'waiting', offered_at: null, created_at: '2026-12-02' }, // no acepta WhatsApp
+    { id: 'w3', center_id: CV, client_id: 'k1', service_id: 'otro', status: 'waiting', offered_at: null, created_at: '2026-12-03' }, // otro tratamiento
+  ]
+  const dbw = makeFakeRest(tables, { embeds: {
+    appointments: { client: (r, d) => d.clients.find((c) => c.id === r.client_id), service: (r, d) => d.services.find((s) => s.id === r.service_id) },
+    waitlist: { client: (r, d) => d.clients.find((c) => c.id === r.client_id) },
+  } })
+  const r = await runAutoMessages({ ...center, wa_auto: { waitlist: true, pre: false, post: false, birthday: false } }, { now: NOW, db: dbw, send })
+  assert.deepEqual(r.waitlist, { sent: 1, failed: 0 })
+  assert.equal(sent[0].phone, '+34600555666')
+  assert.equal(sent[0].template, 'hueco_libre')
+  assert.match(sent[0].params[2], /jueves, 17 de diciembre a las 17:00/)
+  assert.ok(tables.waitlist.find((w) => w.id === 'w1').offered_at)
+  await runAutoMessages({ ...center, wa_auto: { waitlist: true, pre: false, post: false, birthday: false } }, { now: new Date(NOW.getTime() + 3600e3), db: dbw, send })
+  assert.equal(sent.length, 1)
+})
+
+test('recordatorio de retoque a los días del tratamiento, si no ha vuelto a pedir cita', async () => {
+  const { tables, db, sent, send } = setup()
+  tables.services[0].recall_days = 120
+  tables.services[0].center_id = CV
+  // 120 días antes del 15 de diciembre: 17 de agosto
+  tables.appointments.push({ id: 'r1', center_id: CV, client_id: 'k3', service_id: 's1', status: 'completed', starts_at: '2026-08-17T09:00:00Z', ends_at: '2026-08-17T10:00:00Z' })
+  tables.appointments.push({ id: 'r2', center_id: CV, client_id: 'k1', service_id: 's1', status: 'completed', starts_at: '2026-08-17T11:00:00Z', ends_at: '2026-08-17T12:00:00Z' })
+  const at11 = new Date('2026-12-15T10:30:00Z')
+  const r = await runAutoMessages({ ...center, wa_auto: { recall: true, followup: false, reactivation: false } }, { now: at11, db, send })
+  // Laura (k1) ya tiene otra cita de láser después; Núria no
+  assert.deepEqual(r.recall, { sent: 1, failed: 0 })
+  const recall = sent.filter((m) => m.template === 'recordatorio_retoque')
+  assert.equal(recall.length, 1)
+  assert.equal(recall[0].phone, '+34600555666')
+})

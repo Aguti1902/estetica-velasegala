@@ -433,6 +433,29 @@ Tarjetas regalo: se compran en la clínica, desde 30 €.`
     await db.query('select set_config($1, $2, false)', ['request.jwt.claim.sub', manager])
   }
 
+  // Retoques, enlace de reseñas y valoraciones de las visitas
+  await db.exec(`update public.services set recall_days = case when name ilike '%toxina%' then 120 when name ilike '%labios%' or name ilike '%hialur%' then 270 when name ilike '%mesoterapia%' then 30 else recall_days end`)
+  await db.exec(`update public.centers set review_url = 'https://g.page/r/ejemplo/review'`)
+  await db.exec(`
+    insert into public.visit_ratings (center_id, client_id, appointment_id, rating, review_asked, created_at)
+    select a.center_id, a.client_id, a.id, r, r >= 4, a.ends_at + interval '2 days'
+      from (select a.*, (array[5,5,5,4,5,4,5,3,5,2])[1 + abs(hashtext(a.id::text)) % 10] as r
+              from public.appointments a where a.status = 'completed' and a.ends_at > now() - interval '25 days' and a.ends_at < now() - interval '2 days'
+             order by a.id limit 40) a`)
+
+  // Unas cuantas clientas fieles que llevan tiempo sin venir (para «En riesgo de perderse»)
+  for (const c of ['seg', 'vel']) {
+    const k = clinics[c]
+    for (const [j, cl] of k.clients.slice(-3).entries()) {
+      await db.query(`delete from public.appointments where client_id = $1`, [cl])
+      for (let v = 0; v < 4; v++) {
+        const start = new Date(now - (200 - v * 28 + j * 9) * 86400e3); start.setUTCHours(9 + j, 0, 0, 0)
+        await db.query(`insert into public.appointments (center_id, client_id, service_id, starts_at, ends_at, status, price, source)
+          values ($1, $2, $3, $4, $5, 'completed', $6, 'recepcion')`, [k.center, cl, k.higiene.id, start.toISOString(), new Date(start.getTime() + 3600e3).toISOString(), k.higiene.price])
+      }
+    }
+  }
+
   // Presupuestos: uno pendiente a plazos y uno aceptado y firmado en cada clínica
   for (const c of ['seg', 'vel']) {
     const k = clinics[c]

@@ -41,6 +41,11 @@ export async function update(table, filter, patch) {
   }))
 }
 
+/** POST /rest/v1/rpc/<función> */
+export async function rpc(fn, args = {}) {
+  return parse(await fetch(`${url()}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(args) }))
+}
+
 export async function remove(table, filter) {
   return parse(await fetch(`${url()}/rest/v1/${table}?${filter}`, { method: 'DELETE', headers: headers() }))
 }

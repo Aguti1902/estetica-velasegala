@@ -13,6 +13,10 @@
     {
       "path": "/api/cron/messages",
       "schedule": "5 * * * *"
+    },
+    {
+      "path": "/api/cron/weekly",
+      "schedule": "30 6 * * 1"
     }
   ],
   "headers": [
@@ -56,6 +60,9 @@
     },
     "api/tts.js": {
       "maxDuration": 30
+    },
+    "api/cron/weekly.js": {
+      "maxDuration": 120
     }
   }
 }
