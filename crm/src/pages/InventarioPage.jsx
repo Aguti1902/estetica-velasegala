@@ -86,7 +86,7 @@ function ProductModal({ row, onClose }) {
   const s = useSettings()
   const [form, setForm] = useState({
     name: row?.name || '', sku: row?.sku || '', category: row?.category || 'Cabina', unit: row?.unit || 'ud',
-    cost: row?.cost ?? '', sale_price: row?.sale_price ?? '', min_stock: row?.min_stock ?? 0, initial: 0,
+    cost: row?.cost ?? '', sale_price: row?.sale_price ?? '', min_stock: row?.min_stock ?? 0, initial: 0, vat_rate: String(row?.vat_rate ?? 21),
     for_sale: row?.for_sale ?? false, active: row?.active ?? true,
   })
   const [busy, setBusy] = useState(false)
@@ -101,7 +101,7 @@ function ProductModal({ row, onClose }) {
       const saved = await saveRow('products', {
         ...(row ? { id: row.id } : {}), name: form.name.trim(), sku: form.sku || null, category: form.category || 'General',
         unit: form.unit || 'ud', cost: num(form.cost), sale_price: num(form.sale_price), min_stock: num(form.min_stock) || 0,
-        for_sale: form.for_sale, active: form.active,
+        for_sale: form.for_sale, active: form.active, vat_rate: Number(form.vat_rate),
       })
       if (!row && Number(form.initial) > 0) await addStockMove({ product_id: saved.id, qty: Number(form.initial), reason: 'compra', notes: 'Stock inicial' })
       await s.reload(); onClose()
@@ -117,6 +117,12 @@ function ProductModal({ row, onClose }) {
         <Field label="Categoría"><input className="input" value={form.category} onChange={set('category')} placeholder="Cabina, Venta, Desechables…" /></Field>
         <Field label="Coste (€)"><input className="input" inputMode="decimal" value={form.cost} onChange={set('cost')} /></Field>
         <Field label="Precio de venta (€)"><input className="input" inputMode="decimal" value={form.sale_price} onChange={set('sale_price')} /></Field>
+        <Field label="IVA"><select className="input" value={form.vat_rate} onChange={set('vat_rate')}>
+            <option value="21">21 % (general)</option>
+            <option value="10">10 %</option>
+            <option value="4">4 %</option>
+            <option value="0">Exento (0 %)</option>
+          </select></Field>
         <Field label="Stock mínimo" hint="Avisa cuando baje de aquí."><input className="input" inputMode="decimal" value={form.min_stock} onChange={set('min_stock')} /></Field>
         <Field label="Unidad"><input className="input" value={form.unit} onChange={set('unit')} placeholder="ud, ml, caja…" /></Field>
         {!row && <Field label="Stock inicial"><input className="input" inputMode="decimal" value={form.initial} onChange={set('initial')} /></Field>}

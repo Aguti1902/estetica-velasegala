@@ -1,8 +1,10 @@
-import { Ban, MoreHorizontal, Pin, PinOff, Printer, Receipt, StickyNote, Trash2, Wallet } from 'lucide-react'
+import { Ban, FileText, MoreHorizontal, Pin, PinOff, Printer, Receipt, StickyNote, Trash2, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import PaymentRows from './PaymentRows'
 import { usePrint } from './Printable'
 import TicketReceipt from './TicketReceipt'
+import InvoiceModal from './InvoiceModal'
+import { liveInvoice } from '../lib/invoices'
 import { Empty, ErrorBox, Field, Modal } from './ui'
 import { useAuth } from '../lib/auth'
 import { deleteNote, loadNotes, payTicket, saveNote, voidTicket } from '../lib/data'
@@ -15,6 +17,7 @@ import { AREAS, amountInput, paymentsError, paymentsPayload, ticketNumber } from
 export function TicketsTab({ tickets, onNew, onChanged }) {
   const [paying, setPaying] = useState(null)
   const [voiding, setVoiding] = useState(null)
+  const [invoicing, setInvoicing] = useState(null)
   const valid = tickets.filter((t) => t.status === 'valido')
   const byArea = {}
   for (const t of valid) for (const l of t.lines || []) byArea[l.kind] = (byArea[l.kind] || 0) + Number(l.total)
@@ -33,14 +36,15 @@ export function TicketsTab({ tickets, onNew, onChanged }) {
         ))}
         {pending > 0.004 && <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">Pendiente de cobro <b className="tabular">{fmtMoney(pending)}</b></span>}
       </div>
-      {tickets.map((t) => <TicketCard key={t.id} ticket={t} onPay={() => setPaying(t)} onVoid={() => setVoiding(t)} />)}
+      {tickets.map((t) => <TicketCard key={t.id} ticket={t} onPay={() => setPaying(t)} onVoid={() => setVoiding(t)} onInvoice={() => setInvoicing(t)} />)}
+      {invoicing && <InvoiceModal ticketId={invoicing.id} clientId={invoicing.client_id} onClose={() => setInvoicing(null)} onChanged={onChanged} />}
       {paying && <PayPendingModal ticket={paying} onClose={() => setPaying(null)} onDone={() => { setPaying(null); onChanged() }} />}
       {voiding && <VoidModal ticket={voiding} onClose={() => setVoiding(null)} onDone={() => { setVoiding(null); onChanged() }} />}
     </div>
   )
 }
 
-function TicketCard({ ticket: t, onPay, onVoid }) {
+function TicketCard({ ticket: t, onPay, onVoid, onInvoice }) {
   const { isAdmin } = useAuth()
   const s = useSettings()
   const [menu, setMenu] = useState(false)
@@ -48,6 +52,7 @@ function TicketCard({ ticket: t, onPay, onVoid }) {
   const pending = Math.round((Number(t.total) - Number(t.paid)) * 100) / 100
   const voided = t.status === 'anulado'
   const lines = [...(t.lines || [])].sort((a, b) => a.position - b.position)
+  const invoice = liveInvoice(t.invoices || [])
   return (
     <article className={`card overflow-hidden ${voided ? 'opacity-60' : ''}`}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle/50 px-5 py-3">
@@ -55,7 +60,8 @@ function TicketCard({ ticket: t, onPay, onVoid }) {
           <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-accent"><Receipt size={16} /></span>
           <div>
             <p className="text-sm font-semibold">{fmtDateTime(t.created_at)}</p>
-            <p className="text-xs text-muted">Ticket {ticketNumber(t.number)}{t.author?.full_name ? ` · ${t.author.full_name}` : ''}</p>
+            <p className="text-xs text-muted">Ticket {ticketNumber(t.number)}{t.author?.full_name ? ` · ${t.author.full_name}` : ''}
+              {invoice && <> · <button className="font-medium text-accent hover:underline" onClick={onInvoice}>Factura {invoice.code}</button></>}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -67,7 +73,8 @@ function TicketCard({ ticket: t, onPay, onVoid }) {
             <button className="rounded-lg p-1.5 text-muted hover:bg-white hover:text-ink" onClick={() => setMenu((v) => !v)} aria-label="Más opciones" aria-expanded={menu}><MoreHorizontal size={18} /></button>
             {menu && (
               <div className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-line bg-white p-1 shadow-xl" onMouseLeave={() => setMenu(false)}>
-                <MenuItem icon={Printer} onClick={() => { setMenu(false); print() }}>Imprimir</MenuItem>
+                <MenuItem icon={Printer} onClick={() => { setMenu(false); print() }}>Imprimir ticket</MenuItem>
+                <MenuItem icon={FileText} onClick={() => { setMenu(false); onInvoice() }}>{invoice ? 'Ver factura' : 'Factura'}</MenuItem>
                 {!voided && pending > 0.004 && <MenuItem icon={Wallet} onClick={() => { setMenu(false); onPay() }}>Cobrar lo pendiente</MenuItem>}
                 {!voided && isAdmin && <MenuItem icon={Ban} danger onClick={() => { setMenu(false); onVoid() }}>Anular ticket</MenuItem>}
               </div>

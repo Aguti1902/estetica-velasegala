@@ -1,4 +1,4 @@
-import { Bot, Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
+import { Bot, Landmark, Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useUrlTab } from '../lib/urlTab'
@@ -11,6 +11,7 @@ import { ROLES, fmtMoney } from '../lib/format'
 import { WEEKDAYS, formatDayHours, parseDayHours } from '../lib/hours'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Tabs } from '../components/ui'
 import WaText from '../components/WaText'
+import BillingTab from '../components/BillingSettings'
 
 const TABS = [
   ['centers', 'Clínica', Building2],
@@ -20,6 +21,7 @@ const TABS = [
   ['staff', 'Equipo', Users],
   ['categories', 'Categorías', Tags],
   ['packages', 'Bonos', Ticket],
+  ['facturacion', 'Facturación', Landmark],
   ['ai', 'IA de WhatsApp', Bot],
   ['general', 'General', SlidersHorizontal],
 ]
@@ -42,6 +44,7 @@ export default function SettingsPage() {
       {tab === 'staff' && <StaffTab onEdit={setEditing} />}
       {tab === 'categories' && <CategoriesTab onEdit={setEditing} />}
       {tab === 'packages' && <PackagesTab onEdit={setEditing} />}
+      {tab === 'facturacion' && <BillingTab />}
       {tab === 'ai' && <AiTab />}
       {tab === 'general' && <GeneralTab />}
 
@@ -259,7 +262,7 @@ function ServiceModal({ row, onClose }) {
     booksy_service_id: row?.booksy_service_id || '', active: row?.active ?? true,
     pre_instructions: row?.pre_instructions || '', post_instructions: row?.post_instructions || '',
     online_booking: row?.online_booking ?? true, online_description: row?.online_description || '',
-    commission_pct: row?.commission_pct ?? '',
+    commission_pct: row?.commission_pct ?? '', vat_rate: String(row?.vat_rate ?? 21),
   })
   const [items, setItems] = useState(() => (row ? s.serviceProducts.filter((x) => x.service_id === row.id).map((x) => ({ product_id: x.product_id, qty: x.qty })) : []))
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -272,7 +275,7 @@ function ServiceModal({ row, onClose }) {
       booksy_service_id: form.booksy_service_id || null, active: form.active,
       pre_instructions: form.pre_instructions || null, post_instructions: form.post_instructions || null,
       online_booking: form.online_booking, online_description: form.online_description.trim() || null,
-      commission_pct: form.commission_pct === '' ? null : Number(form.commission_pct),
+      commission_pct: form.commission_pct === '' ? null : Number(form.commission_pct), vat_rate: Number(form.vat_rate),
     }, { keepOpen: true })
     if (saved) {
       try { await setServiceProducts(saved.id, items); await s.reload(); onClose() } catch (err) { setError(friendlyError(err)) }
@@ -291,6 +294,12 @@ function ServiceModal({ row, onClose }) {
         <Field label="Categoría"><input className="input" value={form.category} onChange={set('category')} placeholder="Facial, Corporal, Láser…" /></Field>
         <Field label="Duración (min)"><input type="number" min="5" step="5" className="input" required value={form.duration_min} onChange={set('duration_min')} /></Field>
         <Field label="Precio (€)"><input type="number" min="0" step="0.01" className="input" value={form.price} onChange={set('price')} /></Field>
+        <Field label="IVA" hint="Lo confirma la gestoría: la estética va al 21 %; algunos tratamientos médicos pueden ir exentos."><select className="input" value={form.vat_rate} onChange={set('vat_rate')}>
+            <option value="21">21 % (general)</option>
+            <option value="10">10 %</option>
+            <option value="4">4 %</option>
+            <option value="0">Exento (0 %)</option>
+          </select></Field>
         <Field label="Color en la agenda"><input type="color" className="input h-11 p-1" value={form.color} onChange={set('color')} /></Field>
         <Field label="Máquina que necesita" className="sm:col-span-2" hint="Si la eliges, la agenda no deja reservar la máquina dos veces a la vez.">
           <select className="input" value={form.machine_id} onChange={set('machine_id')}>
@@ -449,11 +458,11 @@ function PackagesTab({ onEdit }) {
 function PackageTypeModal({ row, onClose }) {
   const s = useSettings()
   const { busy, error, save } = useSave('package_types', onClose)
-  const [form, setForm] = useState({ name: row?.name || '', service_id: row?.service_id || '', sessions: row?.sessions || 6, price: row?.price ?? '', validity_days: row?.validity_days ?? 365, active: row?.active ?? true })
+  const [form, setForm] = useState({ name: row?.name || '', service_id: row?.service_id || '', sessions: row?.sessions || 6, price: row?.price ?? '', validity_days: row?.validity_days ?? 365, active: row?.active ?? true, vat_rate: String(row?.vat_rate ?? 21) })
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   return (
     <Modal title={row ? 'Editar bono' : 'Nuevo bono'} onClose={onClose} footer={footer(onClose, 'pkt-form', busy)}>
-      <form id="pkt-form" onSubmit={(e) => { e.preventDefault(); save({ ...(row ? { id: row.id } : {}), name: form.name.trim(), service_id: form.service_id || null, sessions: Number(form.sessions), price: form.price === '' ? null : Number(form.price), validity_days: form.validity_days === '' ? null : Number(form.validity_days), active: form.active }) }} className="grid gap-4 sm:grid-cols-2">
+      <form id="pkt-form" onSubmit={(e) => { e.preventDefault(); save({ ...(row ? { id: row.id } : {}), name: form.name.trim(), service_id: form.service_id || null, sessions: Number(form.sessions), price: form.price === '' ? null : Number(form.price), validity_days: form.validity_days === '' ? null : Number(form.validity_days), active: form.active, vat_rate: Number(form.vat_rate) }) }} className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombre" className="sm:col-span-2"><input className="input" required value={form.name} onChange={set('name')} autoFocus placeholder="Bono 6 sesiones láser piernas" /></Field>
         <Field label="Tratamiento" className="sm:col-span-2" hint="Si lo dejas vacío, sirve para cualquier tratamiento.">
           <select className="input" value={form.service_id} onChange={set('service_id')}>
@@ -463,6 +472,12 @@ function PackageTypeModal({ row, onClose }) {
         </Field>
         <Field label="Sesiones"><input type="number" min="1" className="input" required value={form.sessions} onChange={set('sessions')} /></Field>
         <Field label="Precio (€)"><input type="number" min="0" step="0.01" className="input" value={form.price} onChange={set('price')} /></Field>
+        <Field label="IVA"><select className="input" value={form.vat_rate} onChange={set('vat_rate')}>
+            <option value="21">21 % (general)</option>
+            <option value="10">10 %</option>
+            <option value="4">4 %</option>
+            <option value="0">Exento (0 %)</option>
+          </select></Field>
         <Field label="Validez (días)" hint="Vacío = no caduca."><input type="number" min="1" className="input" value={form.validity_days} onChange={set('validity_days')} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={set('active')} /> Se puede vender</label>
       </form>

@@ -18,6 +18,7 @@ import ComisionesPage from './pages/ComisionesPage'
 import InventarioPage from './pages/InventarioPage'
 import MensajesPage from './pages/MensajesPage'
 import InformesPage from './pages/InformesPage'
+import FacturasPage from './pages/FacturasPage'
 
 export default function App() {
   if (!supabaseConfigured) {
@@ -67,6 +68,7 @@ function Gate() {
           <Route path="/comisiones" element={<ComisionesPage />} />
           <Route path="/inventario" element={<InventarioPage />} />
           <Route path="/informes" element={<InformesPage />} />
+          <Route path="/facturas" element={<FacturasPage />} />
           <Route path="/clientas" element={<ClientsPage />} />
           <Route path="/clientas/:id" element={<ClientDetailPage />} />
           <Route path="/ajustes" element={<SettingsPage />} />

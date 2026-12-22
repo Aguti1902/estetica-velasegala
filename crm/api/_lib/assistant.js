@@ -37,11 +37,11 @@ export const ASSISTANT_TOOLS = [
     name: 'abrir_pantalla',
     description: 'Lleva a la persona a una pantalla del CRM para que lo vea mientras habláis: la agenda de un día, la ficha de una clienta (y una pestaña), la caja, WhatsApp, ajustes… Úsala cuando te pidan ir, abrir, enseñar o ver algo, y después de crear o mover una cita (la agenda de ese día).',
     input_schema: obj({
-      pantalla: { type: 'string', enum: ['inicio', 'agenda', 'clientas', 'ficha_clienta', 'caja', 'tarjetas_regalo', 'whatsapp', 'comisiones', 'inventario', 'informes', 'ajustes', 'actividad'] },
+      pantalla: { type: 'string', enum: ['inicio', 'agenda', 'clientas', 'ficha_clienta', 'caja', 'facturas', 'tarjetas_regalo', 'whatsapp', 'comisiones', 'inventario', 'informes', 'ajustes', 'actividad'] },
       dia: { type: 'string', description: 'Agenda: AAAA-MM-DD' },
       vista: { type: 'string', enum: ['lista', 'cabinas'], description: 'Agenda: en lista o por cabinas' },
       clienta_id: { type: 'string', description: 'Ficha de clienta' },
-      pestana: { type: 'string', description: 'Ficha de clienta: tickets, notas, resumen, expediente, salud, bonos, pagos, whatsapp. WhatsApp: hoy, bandeja, campana, plantillas. Ajustes: centers, rooms, machines, services, staff, categories, packages, ai, general' },
+      pestana: { type: 'string', description: 'Ficha de clienta: tickets, notas, resumen, expediente, salud, bonos, pagos, whatsapp. WhatsApp: hoy, bandeja, campana, plantillas. Ajustes: centers, rooms, machines, services, staff, categories, packages, facturacion, ai, general' },
     }, ['pantalla']),
   },
   {
@@ -228,7 +228,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
     async abrir_pantalla({ pantalla, dia, vista, clienta_id, pestana }) {
       const tab = /^[a-z]{2,12}$/.test(String(pestana || '')) ? pestana : null
       const q = (o) => { const p = new URLSearchParams(Object.entries(o).filter(([, v]) => v)); const t = p.toString(); return t ? `?${t}` : '' }
-      const PATHS = { inicio: '/inicio', clientas: '/clientas', caja: '/caja', tarjetas_regalo: '/tarjetas-regalo', comisiones: '/comisiones', inventario: '/inventario', informes: '/informes', actividad: '/actividad' }
+      const PATHS = { inicio: '/inicio', clientas: '/clientas', caja: '/caja', facturas: '/facturas', tarjetas_regalo: '/tarjetas-regalo', comisiones: '/comisiones', inventario: '/inventario', informes: '/informes', actividad: '/actividad' }
       if (pantalla === 'agenda') go(`/agenda${q({ dia: isDate(dia) ? dia : today(), vista: ['lista', 'cabinas'].includes(vista) ? vista : null })}`)
       else if (pantalla === 'ficha_clienta') {
         const cl = await myClient(clienta_id)
@@ -294,7 +294,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
 
 const SCREENS = [
   [/^\/agenda/, 'la agenda'], [/^\/clientas\/([0-9a-f-]{36})/, 'la ficha de una clienta (clienta_id $1)'], [/^\/clientas/, 'la lista de clientas'],
-  [/^\/caja/, 'la caja'], [/^\/mensajes/, 'WhatsApp'], [/^\/ajustes/, 'los ajustes'], [/^\/informes/, 'los informes'], [/^\/inventario/, 'el inventario'],
+  [/^\/caja/, 'la caja'], [/^\/facturas/, 'las facturas'], [/^\/mensajes/, 'WhatsApp'], [/^\/ajustes/, 'los ajustes'], [/^\/informes/, 'los informes'], [/^\/inventario/, 'el inventario'],
   [/^\/tarjetas-regalo/, 'las tarjetas regalo'], [/^\/comisiones/, 'las comisiones'], [/^\/inicio/, 'el inicio'],
 ]
 const describeScreen = (path) => {

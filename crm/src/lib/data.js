@@ -9,10 +9,10 @@ export const getActiveCenter = () => activeCenter
 const CENTER_TABLES = new Set(['clients', 'client_categories', 'services', 'products', 'package_types', 'rooms', 'machines',
   'waitlist', 'commission_settlements', 'time_blocks', 'appointments', 'payments', 'cash_closings', 'gift_cards'])
 /** Filtra una consulta por la clínica activa */
-const inCenter = (q, column = 'center_id') => (activeCenter ? q.eq(column, activeCenter) : q)
+export const inCenter = (q, column = 'center_id') => (activeCenter ? q.eq(column, activeCenter) : q)
 
 /** Lanza el error de Supabase para que lo recoja la pantalla */
-function ok({ data, error }) {
+export function ok({ data, error }) {
   if (error) throw error
   return data
 }
@@ -342,7 +342,7 @@ export const loadWaitlist = async () =>
   ok(await inCenter(supabase.from('waitlist').select('*, client:clients(id, full_name, phone), service:services(name)')).eq('status', 'waiting').order('created_at'))
 
 // ── Tickets ─────────────────────────────────
-const TICKET_SELECT = '*, lines:ticket_lines(*, staff:staff(full_name), gift_card:gift_cards(*)), payments(id, amount, method, paid_at, gift_card:gift_cards(code)), client:clients(id, full_name, phone), author:staff!tickets_created_by_fkey(full_name)'
+const TICKET_SELECT = '*, lines:ticket_lines(*, staff:staff(full_name), gift_card:gift_cards(*)), payments(id, amount, method, paid_at, gift_card:gift_cards(code)), client:clients(id, full_name, phone), author:staff!tickets_created_by_fkey(full_name), invoices(id, code, kind, total, issued_at, substitutes_id, rectifies_id)'
 
 export const createTicket = async (payload) => ok(await supabase.rpc('create_ticket', { p: payload }))
 export const payTicket = async (ticketId, payment) => ok(await supabase.rpc('ticket_add_payment', { p_ticket: ticketId, p_pay: payment }))

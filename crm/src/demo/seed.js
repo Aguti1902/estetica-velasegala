@@ -405,6 +405,23 @@ Tarjetas regalo: se compran en la clínica, desde 30 €.`
       select $1, $2::date, coalesce(jsonb_object_agg(method, t), '{}'), coalesce(sum(t) filter (where method = 'efectivo'), 0), coalesce(sum(t) filter (where method = 'efectivo'), 0), 'Todo cuadra', $3
         from (select method, sum(amount) t from public.payments where center_id = $1 and (paid_at at time zone 'Europe/Madrid')::date = $2::date group by method) x`, [clinics[c].center, y, c === 'seg' ? S.nati : S.anna])
   }
+  // Facturación: una empresa de ejemplo por clínica y las facturas de lo vendido, por orden de fecha
+  for (const [c, name, nif, city] of [['seg', 'Clíniques Segalà, S.L. (datos de ejemplo)', 'B65543217', 'Viladecans'], ['vel', 'Clíniques Vela-Segalà, S.L. (datos de ejemplo)', 'B66123456', 'Sant Celoni']]) {
+    const e = await one(`insert into public.billing_entities (legal_name, nif, address, postal_code, city, province, auto_invoice, invoice_note)
+      values ($1, $2, 'Calle de ejemplo, 1', $3, $4, 'Barcelona', true, 'Datos fiscales de ejemplo: se cambian en Ajustes → Facturación.') returning id`,
+    [name, nif, c === 'seg' ? '08840' : '08470', city])
+    await db.query('update public.centers set billing_entity_id = $1 where id = $2', [e.id, clinics[c].center])
+  }
+  const sold = (await db.query(`
+    select 't' as k, id, created_at as at from public.tickets
+    union all select 'p', id, purchased_at from public.client_packages where price > 0
+    order by at`)).rows
+  for (const x of sold) {
+    await db.query(x.k === 't' ? 'select public.invoice_for_ticket($1, $2)' : 'select public.invoice_for_package($1, $2)', [x.id, x.at])
+  }
+  // Un par de clientas con sus datos fiscales
+  for (const c of ['seg', 'vel']) await db.query(`update public.clients set tax_id = '12345678Z', billing_address = 'Calle Mayor, 10 · 08840 Viladecans' where id = $1`, [clinics[c].clients[3]])
+
   await db.query(`select set_config('request.jwt.claim.sub', '', false)`)
   // El registro de cambios empieza limpio
   await db.query('delete from public.audit_log')

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BarChart3, Boxes, CalendarDays, ChevronsUpDown, Gift, LayoutDashboard, LogOut, Menu, MessageCircle,
-  AudioLines, MoreHorizontal, Percent, Plus, Search, Settings, Sparkles, Users, Wallet, X,
+  AudioLines, FileText, MoreHorizontal, Percent, Plus, Search, Settings, Sparkles, Users, Wallet, X,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -23,6 +23,7 @@ const GROUPS = [
       { to: '/agenda', label: 'Agenda', icon: CalendarDays },
       { to: '/clientas', label: 'Clientas', icon: Users },
       { to: '/caja', label: 'Caja', icon: Wallet },
+      { to: '/facturas', label: 'Facturas', icon: FileText },
       { to: '/tarjetas-regalo', label: 'Tarjetas regalo', icon: Gift },
       { to: '/mensajes', label: 'WhatsApp', icon: MessageCircle },
     ],

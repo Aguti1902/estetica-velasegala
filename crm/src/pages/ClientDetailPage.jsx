@@ -2,6 +2,7 @@ import { CalendarClock, CalendarPlus, CalendarX2, CheckCircle2, ChevronLeft, Eur
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useUrlTab } from '../lib/urlTab'
+import InvoiceModal from '../components/InvoiceModal'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import {
@@ -364,6 +365,7 @@ function PackagesTab({ client, version, onChanged }) {
   const s = useSettings()
   const [rows, setRows] = useState(null)
   const [selling, setSelling] = useState(false)
+  const [invoicing, setInvoicing] = useState(null)
   const [error, setError] = useState('')
   const [local, setLocal] = useState(0)
 
@@ -418,12 +420,16 @@ function PackagesTab({ client, version, onChanged }) {
                     ))}
                   </ul>
                 )}
-                {p.status === 'active' && <button className="mt-3 text-xs font-semibold text-red-700 hover:underline" onClick={() => cancelPkg(p)}>Cancelar bono</button>}
+                <div className="mt-3 flex gap-4">
+                  {Number(p.price) > 0 && <button className="text-xs font-semibold text-accent hover:underline" onClick={() => setInvoicing(p)}>Factura</button>}
+                  {p.status === 'active' && <button className="text-xs font-semibold text-red-700 hover:underline" onClick={() => cancelPkg(p)}>Cancelar bono</button>}
+                </div>
               </article>
             )
           })}
         </div>
       )}
+      {invoicing && <InvoiceModal packageId={invoicing.id} clientId={client.id} onClose={() => setInvoicing(null)} />}
       {selling && <SellPackageModal client={client} onClose={() => setSelling(false)} onDone={() => { setSelling(false); setLocal((v) => v + 1); onChanged() }} />}
     </div>
   )
