@@ -292,6 +292,66 @@ export async function seedDemo(db) {
       [k.center, k.clients[7], k.laserLegs.id, k.clients[8], k.higiene.id])
   }
 
+  // IA de WhatsApp: activada en las dos clínicas, con conversaciones de ejemplo
+  const AI_INFO = `Formas de pago: tarjeta, efectivo y Bizum.
+Cancelaciones: avisar con 24 h de antelación, por aquí o llamando.
+La primera visita de medicina estética es una valoración gratuita con la doctora.
+Tarjetas regalo: se compran en la clínica, desde 30 €.`
+  for (const c of ['seg', 'vel']) {
+    const k = clinics[c]
+    const centerPhone = c === 'seg' ? '930 00 00 00' : '938 67 58 22'
+    await db.query(`update public.centers set ai_enabled = true, ai_info = $2, ai_settings = '{"pause_hours":12}' where id = $1`, [k.center, AI_INFO])
+    const cli = async (i) => (await one('select id, full_name, phone from public.clients where id = $1', [k.clients[i]]))
+    const msg = (center, client, phone, dir, body, minutesAgo, byAi = false) => db.query(
+      `insert into public.messages (center_id, client_id, direction, kind, phone, body, status, by_ai, created_at) values ($1,$2,$3,'free',$4,$5,$6,$7, now() - ($8 || ' minutes')::interval)`,
+      [center, client, dir, phone, body, dir === 'in' ? 'received' : 'read', byAi, String(minutesAgo)])
+    const conv = (phone, client, extra = {}) => db.query(
+      `insert into public.wa_conversations (center_id, phone, client_id, needs_human, handoff_reason, handoff_at, last_in_at) values ($1,$2,$3,$4,$5,$6, now() - interval '5 minutes')`,
+      [k.center, phone, client, Boolean(extra.needs), extra.reason || null, extra.needs ? new Date(now - 20 * 60000).toISOString() : null])
+
+    // 1. Reserva hecha por la IA
+    const a = await cli(11)
+    let booked = null
+    for (let d = 1; d <= 8 && !booked; d++) {
+      const key = addDays(today, d)
+      if ([0, 6].includes(weekday(key))) continue
+      for (const h of [17, 18, 16, 12]) {
+        const start = zonedTime(key, h * 60 + 30, 'Europe/Madrid')
+        await db.exec('savepoint ia')
+        try {
+          await db.query(`insert into public.appointments (center_id, client_id, service_id, room_id, starts_at, ends_at, status, source, price, notes)
+            values ($1,$2,$3,$4,$5,$6,'confirmed','whatsapp',$7,'Reservada por la IA de WhatsApp')`,
+          [k.center, a.id, k.higiene.id, k.rooms['Cabina 1'], start.toISOString(), new Date(start.getTime() + 3600e3).toISOString(), k.higiene.price ?? 55])
+          await db.exec('release savepoint ia')
+          booked = start; break
+        } catch { await db.exec('rollback to savepoint ia') }
+      }
+    }
+    if (booked) {
+      const day = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' }).format(booked)
+      const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(booked)
+      const first = a.full_name.split(' ')[0]
+      await msg(k.center, a.id, a.phone, 'in', 'Hola! ¿Tenéis hueco para una higiene facial esta semana por la tarde?', 95)
+      await msg(k.center, a.id, a.phone, 'out', `¡Hola ${first}! Sí 😊 Para la *higiene facial* (60 min, ${k.higiene.price ?? 55} €) tengo libre el ${day} a las ${time}. ¿Te va bien o prefieres que mire otro día?`, 94, true)
+      await msg(k.center, a.id, a.phone, 'in', 'Perfecto, ese me va genial', 80)
+      await msg(k.center, a.id, a.phone, 'out', `¡Hecho! ✅ Te he reservado la *higiene facial* el ${day} a las ${time}. El día antes te mandamos un recordatorio. ¡Hasta pronto!`, 79, true)
+      await conv(a.phone, a.id)
+    }
+
+    // 2. Pregunta médica: la IA la pasa a recepción
+    const b = await cli(12)
+    await msg(k.center, b.id, b.phone, 'in', 'Hola, hace 3 días me hice los labios y hoy tengo un bultito en un lado, ¿es normal?', 22)
+    await msg(k.center, b.id, b.phone, 'out', `Gracias por escribirnos, ${b.full_name.split(' ')[0]}. Esto tiene que valorarlo el equipo médico, así que te paso con recepción y te contestan enseguida. Si notas dolor fuerte, fiebre o mucha inflamación, llámanos ya al ${centerPhone}.`, 21, true)
+    await conv(b.phone, b.id, { needs: true, reason: 'URGENTE · Bulto en el labio 3 días después del relleno' })
+
+    // 3. Alguien que aún no es clienta pregunta un precio
+    const phone = c === 'seg' ? '+34655123456' : '+34677654321'
+    await msg(k.center, null, phone, 'in', 'Buenas, ¿cuánto cuesta la depilación láser de axilas?', 12)
+    const axilas = k.services.find((x) => x.name === 'Depilación láser axilas')
+    await msg(k.center, null, phone, 'out', `¡Hola! La *depilación láser de axilas* cuesta ${axilas.price} € la sesión y dura unos 20 minutos. También tenemos bonos de varias sesiones que salen más a cuenta. ¿Quieres que te busque hueco?`, 11, true)
+    await conv(phone, null)
+  }
+
   // Caja de ayer cerrada en las dos clínicas
   for (const c of ['seg', 'vel']) {
     const y = addDays(today, -1)

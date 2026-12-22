@@ -17,6 +17,7 @@ import { NotesTab, TicketsTab } from '../components/ClientTickets'
 import RecordModal from '../components/RecordModal'
 import CategoryBadge from '../components/CategoryBadge'
 import { Avatar, Empty, ErrorBox, Field, Kpi, Modal, Spinner, StatusBadge, Tabs } from '../components/ui'
+import WaText from '../components/WaText'
 
 export default function ClientDetailPage() {
   const { id } = useParams()
@@ -505,9 +506,9 @@ function MessagesTab({ clientId }) {
   return rows.length === 0 ? <Empty title="No hay mensajes" /> : (
     <ul className="card max-w-3xl space-y-2 p-5">
       {rows.map((m) => (
-        <li key={m.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? 'ml-auto bg-emerald-50' : 'bg-subtle'}`}>
-          <p className="whitespace-pre-line">{m.body}</p>
-          <p className="mt-1 text-[11px] text-muted">{fmtDateTime(m.created_at)} · {MSG_STATUS[m.status] || m.status}{m.channel === 'manual' ? ' · a mano' : ''}{m.error ? ` · ${m.error}` : ''}</p>
+        <li key={m.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? (m.by_ai ? 'ml-auto bg-sky-50' : 'ml-auto bg-emerald-50') : 'bg-subtle'}`}>
+          <p className="whitespace-pre-line"><WaText text={m.body} /></p>
+          <p className="mt-1 text-[11px] text-muted">{m.by_ai && <span className="font-medium text-sky-800">IA · </span>}{fmtDateTime(m.created_at)} · {MSG_STATUS[m.status] || m.status}{m.channel === 'manual' ? ' · a mano' : ''}{m.error ? ` · ${m.error}` : ''}</p>
         </li>
       ))}
     </ul>

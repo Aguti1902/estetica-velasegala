@@ -1,4 +1,4 @@
-import { Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
+import { Bot, Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -9,6 +9,7 @@ import { friendlyError } from '../lib/errors'
 import { ROLES, fmtMoney } from '../lib/format'
 import { WEEKDAYS, formatDayHours, parseDayHours } from '../lib/hours'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Tabs } from '../components/ui'
+import WaText from '../components/WaText'
 
 const TABS = [
   ['centers', 'Clínica', Building2],
@@ -18,6 +19,7 @@ const TABS = [
   ['staff', 'Equipo', Users],
   ['categories', 'Categorías', Tags],
   ['packages', 'Bonos', Ticket],
+  ['ai', 'IA de WhatsApp', Bot],
   ['general', 'General', SlidersHorizontal],
 ]
 
@@ -39,6 +41,7 @@ export default function SettingsPage() {
       {tab === 'staff' && <StaffTab onEdit={setEditing} />}
       {tab === 'categories' && <CategoriesTab onEdit={setEditing} />}
       {tab === 'packages' && <PackagesTab onEdit={setEditing} />}
+      {tab === 'ai' && <AiTab />}
       {tab === 'general' && <GeneralTab />}
 
       {editing?.table === 'centers' && <CenterModal row={editing.row} onClose={() => setEditing(null)} />}
@@ -119,7 +122,7 @@ function ServicesTab({ onEdit }) {
         <Row
           key={x.id}
           title={`${x.area === 'medicina' ? 'Medicina estética' : 'Estética'} · ${x.category} · ${x.name}`}
-          subtitle={`${x.duration_min} min · ${fmtMoney(x.price)}${x.machine_id ? ` · ${s.machinesById[x.machine_id]?.name}` : ''}${x.online_booking ? ' · reserva web' : ''}`}
+          subtitle={`${x.duration_min} min · ${fmtMoney(x.price)}${x.machine_id ? ` · ${s.machinesById[x.machine_id]?.name}` : ''}${x.online_booking ? ' · reserva web y WhatsApp' : ''}`}
           inactive={!x.active}
           onClick={() => onEdit({ table: 'services', row: x })}
         />
@@ -315,7 +318,7 @@ function ServiceModal({ row, onClose }) {
           </div>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={set('active')} /> Se puede reservar</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.online_booking} onChange={set('online_booking')} /> Se puede reservar desde la web</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.online_booking} onChange={set('online_booking')} /> Se puede reservar desde la web y por WhatsApp (IA)</label>
         {form.online_booking && <Field label="Descripción para la web" className="sm:col-span-2" hint="Una frase corta que ve la clienta al elegir el tratamiento."><input className="input" value={form.online_description} onChange={set('online_description')} placeholder="Limpieza profunda con extracción e hidratación." /></Field>}
       </form>
       <div className="mt-4"><ErrorBox error={error} /></div>
@@ -492,5 +495,119 @@ function GeneralTab() {
       <div className="flex items-center gap-3 sm:col-span-2"><button className="btn-primary" disabled={busy}>Guardar</button>{msg && <span className="text-sm text-emerald-700">{msg}</span>}</div>
       <div className="sm:col-span-2"><ErrorBox error={error} /></div>
     </form>
+  )
+}
+
+// ── IA de WhatsApp ───────────────────────────
+const AI_INFO_EXAMPLE = `Formas de pago: tarjeta, efectivo y Bizum.
+Parking: zona azul en la calle; gratis a partir de las 20:00.
+Cancelaciones: avisar con 24 h de antelación.
+La primera visita de medicina estética es una valoración gratuita con la doctora.
+Tarjetas regalo: se compran en la clínica o en la web.`
+
+function AiTab() {
+  const s = useSettings()
+  const c = s.center || {}
+  const [form, setForm] = useState({
+    ai_enabled: Boolean(c.ai_enabled), ai_info: c.ai_info || '',
+    pause_hours: c.ai_settings?.pause_hours ?? 12, privacy_url: c.ai_settings?.privacy_url || '',
+  })
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+  const bookable = s.services.filter((x) => x.active && x.online_booking)
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true); setError(''); setMsg('')
+    try {
+      await saveRow('centers', {
+        id: c.id, ai_enabled: form.ai_enabled, ai_info: form.ai_info.trim() || null,
+        ai_settings: { ...(c.ai_settings || {}), pause_hours: Math.min(72, Math.max(1, Number(form.pause_hours) || 12)), privacy_url: form.privacy_url.trim() || null },
+      })
+      await s.reload(); setMsg('Guardado.')
+    } catch (err) { setError(friendlyError(err)) }
+    setBusy(false)
+  }
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <form onSubmit={submit} className="card grid content-start gap-4 p-5">
+        <div>
+          <p className="font-semibold">Una recepcionista que contesta el WhatsApp de {c.brand?.name || c.name} a cualquier hora</p>
+          <p className="mt-1 text-sm text-muted">Responde dudas con la información de aquí y de los tratamientos, busca huecos y reserva, cambia o cancela las citas de quien le escribe. Lo médico, las quejas, los descuentos y lo que no sepa lo pasa a recepción, y lo veréis en Mensajes → Conversaciones.</p>
+        </div>
+        <label className="flex items-start gap-3 rounded-[10px] border border-line p-3 text-sm">
+          <input type="checkbox" className="mt-0.5" checked={form.ai_enabled} onChange={(e) => setForm({ ...form, ai_enabled: e.target.checked })} />
+          <span><b>Activar la IA en el WhatsApp de esta clínica</b><span className="block text-muted">Si la desactivas, los mensajes llegan a Conversaciones como siempre y no contesta nadie automáticamente.</span></span>
+        </label>
+        <Field label="Lo que tiene que saber además de los tratamientos" hint="Formas de pago, parking, política de cancelación, promociones vigentes… Con frases sencillas. Solo dirá lo que ponga aquí, en los tratamientos y en los datos de la clínica.">
+          <textarea className="input min-h-[180px] py-2" value={form.ai_info} onChange={(e) => setForm({ ...form, ai_info: e.target.value })} placeholder={AI_INFO_EXAMPLE} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Horas que se aparta si contesta recepción" hint="Si alguien del equipo escribe en una conversación, la IA no contesta en ella durante este tiempo.">
+            <input type="number" min="1" max="72" className="input" value={form.pause_hours} onChange={(e) => setForm({ ...form, pause_hours: e.target.value })} />
+          </Field>
+          <Field label="Enlace a la política de privacidad" hint="Se lo da a quien todavía no es clienta antes de reservar.">
+            <input className="input" value={form.privacy_url} onChange={(e) => setForm({ ...form, privacy_url: e.target.value })} placeholder={`${c.website || 'https://…'}/privacidad`} />
+          </Field>
+        </div>
+        <div className="rounded-[10px] bg-subtle px-4 py-3 text-sm">
+          <b>Puede reservar por WhatsApp {bookable.length === 1 ? '1 tratamiento' : `${bookable.length} tratamientos`}.</b>{' '}
+          <span className="text-muted">{bookable.length ? bookable.slice(0, 6).map((x) => x.name).join(', ') + (bookable.length > 6 ? '…' : '') : 'Ninguno todavía'}. Se elige en cada tratamiento con «Se puede reservar desde la web y por WhatsApp». El resto lo explica y lo pasa a recepción.</span>
+        </div>
+        <div className="flex items-center gap-3"><button className="btn-primary" disabled={busy}>Guardar</button>{msg && <span className="text-sm text-emerald-700">{msg}</span>}</div>
+        <ErrorBox error={error} />
+      </form>
+      <AiTester />
+    </div>
+  )
+}
+
+/** Probar la IA como si fueras una clienta: mira la agenda de verdad, pero no reserva nada */
+function AiTester() {
+  const s = useSettings()
+  const [msgs, setMsgs] = useState([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function send(e) {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body || busy) return
+    const next = [...msgs, { direction: 'in', body }]
+    setMsgs(next); setText(''); setBusy(true); setError('')
+    try {
+      const r = await callApi('/api/ai/test', { body: { centerId: s.center?.id, messages: next.map(({ direction, body: b }) => ({ direction, body: b })) } })
+      setMsgs([...next, { direction: 'out', body: r.reply, note: [r.actions?.length ? r.actions.join(' · ') : null, r.handoff ? `Pasaría a recepción: ${r.handoff.reason}` : null].filter(Boolean).join(' · ') }])
+    } catch (err) { setError(err.message) }
+    setBusy(false)
+  }
+  return (
+    <div className="card flex max-h-[720px] min-h-[480px] flex-col p-4">
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-3">
+        <div><p className="font-semibold">Probar la IA</p><p className="text-[13px] text-muted">Escribe como una clienta nueva. Mira la agenda real, pero no reserva ni cambia nada.</p></div>
+        {msgs.length > 0 && <button className="btn-ghost h-8 px-3 text-[13px]" onClick={() => { setMsgs([]); setError('') }}>Empezar de nuevo</button>}
+      </div>
+      <ul className="flex flex-1 flex-col gap-2 overflow-y-auto">
+        {msgs.length === 0 && (
+          <li className="m-auto max-w-[280px] text-center text-sm text-muted">
+            Prueba con «¿Cuánto cuesta una higiene facial?», «¿Tenéis hueco el jueves por la tarde?» o «¿Me puedo poner bótox si estoy embarazada?».
+          </li>
+        )}
+        {msgs.map((m, i) => (
+          <li key={i} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.direction === 'in' ? 'ml-auto bg-emerald-50' : 'bg-sky-50'}`}>
+            <p className="whitespace-pre-line"><WaText text={m.body} /></p>
+            {m.note && <p className="mt-1 text-[11px] font-medium text-sky-800">{m.note}</p>}
+          </li>
+        ))}
+        {busy && <li className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-muted">Escribiendo…</li>}
+      </ul>
+      <form onSubmit={send} className="mt-3 flex gap-2 border-t border-line pt-3">
+        <input className="input" placeholder="Escribe como si fueras una clienta…" value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="btn-primary" disabled={busy || !text.trim()}>Enviar</button>
+      </form>
+      <div className="mt-2"><ErrorBox error={error} /></div>
+    </div>
   )
 }

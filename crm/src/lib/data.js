@@ -268,6 +268,16 @@ export const loadStockMoves = async (productId) =>
 export const loadConversations = async () =>
   ok(await inCenter(supabase.from('messages').select('*, client:clients(id, full_name)').order('created_at', { ascending: false }).limit(400)))
 
+// Conversaciones de WhatsApp: quién las lleva (la IA o recepción) y cuáles necesitan a una persona
+export const loadWaConversations = async () =>
+  ok(await inCenter(supabase.from('wa_conversations').select('*').order('updated_at', { ascending: false }).limit(400)))
+
+/** Devolver la conversación a la IA, o quedársela recepción unas horas */
+export const setConversationOwner = async (id, owner, hours = 12) =>
+  ok(await supabase.from('wa_conversations').update(owner === 'ai'
+    ? { needs_human: false, ai_paused_until: null, handoff_reason: null }
+    : { needs_human: false, ai_paused_until: new Date(Date.now() + hours * 3600e3).toISOString() }).eq('id', id).select().single())
+
 export const logManualMessage = async ({ clientId, appointmentId, kind, body, phone }) =>
   ok(await supabase.rpc('log_manual_message', { p_client: clientId, p_appointment: appointmentId || null, p_kind: kind, p_body: body, p_phone: phone }))
 

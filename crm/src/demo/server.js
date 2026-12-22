@@ -12,12 +12,13 @@ import m4 from '../../supabase/migrations/0004_storage_fotos.sql?raw'
 import m5 from '../../supabase/migrations/0005_tickets_tarjetas.sql?raw'
 import m6 from '../../supabase/migrations/0006_clinicas_independientes.sql?raw'
 import m7 from '../../supabase/migrations/0007_reserva_online.sql?raw'
+import m8 from '../../supabase/migrations/0008_ia_whatsapp.sql?raw'
 import { errorResponse, handleRest, handleRpc, loadMeta } from './postgrest'
 import { seedDemo } from './seed'
 
 export const DEMO_URL = 'https://demo.local'
-const DB_NAME = typeof indexedDB === 'undefined' ? 'memory://' : 'idb://velasegala-crm-prueba-v1'
-const SCHEMA_VERSION = 7
+const DB_NAME = typeof indexedDB === 'undefined' ? 'memory://' : 'idb://velasegala-crm-prueba-v2'
+const SCHEMA_VERSION = 8
 
 let dbPromise = null
 let ready = false
@@ -25,13 +26,15 @@ let ready = false
 async function open() {
   const db = new PGlite(DB_NAME, { extensions: { btree_gist }, relaxedDurability: true })
   await db.waitReady
+  // La versión anterior de los datos de prueba ya no sirve: se borra
+  try { indexedDB?.deleteDatabase?.('/pglite/velasegala-crm-prueba-v1') } catch { /* nada */ }
   const has = (await db.query(`select to_regclass('public.demo_meta') as t`)).rows[0].t
   if (!has) {
     // Todo de una vez: más rápido y, si algo falla, no queda a medias
     await db.exec('begin')
     try {
       await db.exec(stubs)
-      for (const sql of [m1, m3, m4, m5, m6, m7]) await db.exec(sql)
+      for (const sql of [m1, m3, m4, m5, m6, m7, m8]) await db.exec(sql)
       await db.exec(`create table public.demo_meta (version int not null, seeded_at timestamptz not null default now()); revoke all on public.demo_meta from anon, authenticated;`)
       await seedDemo(db)
       await db.query('insert into public.demo_meta (version) values ($1)', [SCHEMA_VERSION])
@@ -191,12 +194,20 @@ export async function demoApi(path, body, token) {
   }
 
   if (path === '/api/whatsapp/send') {
-    const c = (await db.query('select * from public.clients where id = $1', [body?.clientId])).rows[0]
+    const c = body?.clientId
+      ? (await db.query('select id, center_id, phone from public.clients where id = $1', [body.clientId])).rows[0]
+      : body?.phone && body?.centerId ? { id: null, center_id: body.centerId, phone: body.phone } : null
     if (!c || !worksIn(c.center_id)) return { status: 404, body: { error: 'Clienta no encontrada' } }
     const text = String(body?.text || '').trim()
     if (!text) return { status: 400, body: { error: 'Escribe el mensaje' } }
     await db.query(`insert into public.messages (center_id, client_id, direction, kind, phone, body, status, sent_by) values ($1,$2,'out','free',$3,$4,'sent',$5)`, [c.center_id, c.id, c.phone, text, me.id])
+    // Igual que en el CRM real: si contesta recepción, la IA se aparta unas horas
+    await db.query(`update public.wa_conversations set needs_human = false, ai_paused_until = now() + interval '12 hours' where center_id = $1 and phone = $2`, [c.center_id, c.phone])
     return { status: 200, body: { ok: true } }
+  }
+
+  if (path === '/api/ai/test') {
+    return { status: 503, body: { error: 'En la versión de prueba la IA no está conectada: necesita la clave de Anthropic, que irá en Vercel cuando lo pongamos en marcha. Las conversaciones de ejemplo de Mensajes enseñan cómo contesta.' } }
   }
   return { status: 404, body: { error: 'Esta función no está en la versión de prueba' } }
 }

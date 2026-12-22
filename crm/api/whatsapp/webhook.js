@@ -4,6 +4,7 @@ import { dbConfigured, enc, insert, select, update } from '../_lib/db.js'
 import { appointmentParams, parsePayload, replyText, waToPhone } from '../_lib/templates.js'
 import { phoneIdFor, sendText, validSignature } from '../_lib/whatsapp.js'
 import { loadAppointmentFull } from '../_lib/notify.js'
+import { afterResponse, aiHandleIncoming } from '../_lib/aiReply.js'
 
 export const config = { api: { bodyParser: false } }
 
@@ -67,11 +68,11 @@ async function handleStatus(st) {
 
 async function centerForNumber(phoneNumberId) {
   if (phoneNumberId) {
-    const [c] = await select('centers', `wa_phone_id=eq.${enc(phoneNumberId)}&select=id,wa_phone_id`)
+    const [c] = await select('centers', `wa_phone_id=eq.${enc(phoneNumberId)}&select=*`)
     if (c) return c
   }
   // Si solo hay un número para todo (reserva), y una sola clínica sin número propio
-  const all = await select('centers', 'active=is.true&select=id,wa_phone_id')
+  const all = await select('centers', 'active=is.true&select=*')
   const withoutNumber = all.filter((c) => !c.wa_phone_id)
   if (phoneNumberId && phoneNumberId === process.env.WHATSAPP_PHONE_NUMBER_ID && withoutNumber.length === 1) return withoutNumber[0]
   return all.length === 1 ? all[0] : null
@@ -85,7 +86,8 @@ async function handleMessage(msg, center) {
 
   const [client] = await select('clients', `phone=eq.${enc(phone)}&center_id=eq.${enc(center.id)}&archived=is.false&select=id,full_name`)
   const buttonPayload = msg.button?.payload || msg.interactive?.button_reply?.id
-  const text = msg.text?.body || msg.button?.text || msg.interactive?.button_reply?.title || `[${msg.type}]`
+  const text = msg.text?.body || msg.button?.text || msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title
+    || ({ audio: '[Ha enviado un audio]', image: '[Ha enviado una foto]', video: '[Ha enviado un vídeo]', document: '[Ha enviado un documento]', sticker: '[Ha enviado un sticker]', location: '[Ha enviado una ubicación]' }[msg.type] || `[${msg.type}]`)
 
   const parsed = parsePayload(buttonPayload)
   if (parsed) {
@@ -102,6 +104,9 @@ async function handleMessage(msg, center) {
     center_id: center.id, client_id: client?.id || null, direction: 'in', kind: 'free',
     wa_message_id: msg.id, phone, body: text, status: 'received',
   })
+
+  // La IA contesta si está activada y la conversación no la lleva recepción
+  await afterResponse(aiHandleIncoming({ center, phone, client, msgId: msg.id }).catch((err) => console.error('webhook ai', err)))
 }
 
 async function applyAction(action, appt) {

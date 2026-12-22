@@ -42,11 +42,11 @@ export async function loadBookableCenter(slug) {
 export async function busyBetween(centerId, from, to) {
   const range = `starts_at=lt.${enc(to.toISOString())}&ends_at=gt.${enc(from.toISOString())}`
   const [appts, blocks] = await Promise.all([
-    select('appointments', `center_id=eq.${enc(centerId)}&status=not.in.(cancelled,no_show)&${range}&select=starts_at,ends_at,room_id,machine_id`),
+    select('appointments', `center_id=eq.${enc(centerId)}&status=not.in.(cancelled,no_show)&${range}&select=id,starts_at,ends_at,room_id,machine_id`),
     select('time_blocks', `center_id=eq.${enc(centerId)}&${range}&select=starts_at,ends_at,room_id,machine_id,staff_id`),
   ])
   return [
-    ...appts.map((a) => ({ start: a.starts_at, end: a.ends_at, room_id: a.room_id, machine_id: a.machine_id })),
+    ...appts.map((a) => ({ id: a.id, start: a.starts_at, end: a.ends_at, room_id: a.room_id, machine_id: a.machine_id })),
     ...blocks.map((b) => ({
       start: b.starts_at, end: b.ends_at, room_id: b.room_id, machine_id: b.machine_id,
       wholeCenter: !b.room_id && !b.machine_id && !b.staff_id,

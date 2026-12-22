@@ -1,10 +1,10 @@
-import { BellRing, Cake, CalendarClock, CheckCheck, ClipboardList, FileText, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, Send, Sparkles, UserRoundX } from 'lucide-react'
+import { Bot, BellRing, Cake, CalendarClock, CheckCheck, ClipboardList, FileText, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, Send, Sparkles, UserRoundX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import {
-  loadBirthdays, loadConversations, loadFutureClientIds, loadInactiveClients, loadSentToday, loadUpcomingAppointments,
+  loadBirthdays, loadConversations, loadFutureClientIds, loadWaConversations, setConversationOwner, loadInactiveClients, loadSentToday, loadUpcomingAppointments,
   logManualMessage, saveRow, searchClients,
 } from '../lib/data'
 import { callApi } from '../lib/supabase'
@@ -12,6 +12,7 @@ import { friendlyError } from '../lib/errors'
 import { addMinutes, fmtDate, fmtDateTime, fmtTime, startOfDay } from '../lib/format'
 import { fillTemplate, isBirthday, varsFor, waLink } from '../lib/messages'
 import CategoryBadge from '../components/CategoryBadge'
+import WaText from '../components/WaText'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Tabs } from '../components/ui'
 
 export default function MensajesPage() {
@@ -166,7 +167,10 @@ function TodayTab() {
 
 // ── Conversaciones ──────────────────────────
 function InboxTab() {
+  const settings = useSettings()
+  const aiOn = Boolean(settings.center?.ai_enabled)
   const [rows, setRows] = useState(null)
+  const [convs, setConvs] = useState([])
   const [selected, setSelected] = useState(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -175,78 +179,122 @@ function InboxTab() {
 
   useEffect(() => {
     let cancelled = false
-    loadConversations().then((r) => { if (!cancelled) setRows(r) }).catch((e) => { if (!cancelled) setError(friendlyError(e)) })
+    Promise.all([loadConversations(), loadWaConversations().catch(() => [])])
+      .then(([r, c]) => { if (!cancelled) { setRows(r); setConvs(c) } })
+      .catch((e) => { if (!cancelled) setError(friendlyError(e)) })
     return () => { cancelled = true }
   }, [version])
 
   const threads = useMemo(() => {
+    const byPhone = new Map(convs.map((c) => [c.phone, c]))
     const m = new Map()
     for (const msg of rows || []) {
-      const key = msg.client_id || msg.phone
+      const key = msg.phone || msg.client_id
       if (!key) continue
-      if (!m.has(key)) m.set(key, { key, client: msg.client, phone: msg.phone, messages: [], unanswered: false })
-      m.get(key).messages.push(msg)
+      if (!m.has(key)) m.set(key, { key, client: msg.client, phone: msg.phone, messages: [], unanswered: false, conv: byPhone.get(msg.phone) || null })
+      const t = m.get(key)
+      if (!t.client && msg.client) t.client = msg.client
+      t.messages.push(msg)
     }
     for (const t of m.values()) t.unanswered = t.messages[0]?.direction === 'in'
-    return [...m.values()]
-  }, [rows])
+    // Primero las que necesitan a recepción
+    return [...m.values()].sort((a, b) => Number(Boolean(b.conv?.needs_human)) - Number(Boolean(a.conv?.needs_human)))
+  }, [rows, convs])
 
   const thread = threads.find((t) => t.key === selected) || null
+  const owner = ownerOf(thread?.conv, aiOn)
 
   async function reply(e) {
     e.preventDefault()
-    if (!thread?.client || !text.trim()) return
+    if (!thread || !text.trim()) return
     setBusy(true); setError('')
-    try { await callApi('/api/whatsapp/send', { body: { clientId: thread.client.id, text } }); setText(''); setVersion((v) => v + 1) } catch (err) { setError(err.message) }
+    try {
+      await callApi('/api/whatsapp/send', { body: thread.client ? { clientId: thread.client.id, text } : { phone: thread.phone, centerId: settings.center?.id, text } })
+      setText(''); setVersion((v) => v + 1)
+    } catch (err) { setError(err.message) }
+    setBusy(false)
+  }
+
+  async function setOwner(who) {
+    if (!thread?.conv) return
+    setBusy(true); setError('')
+    try { await setConversationOwner(thread.conv.id, who, settings.center?.ai_settings?.pause_hours || 12); setVersion((v) => v + 1) } catch (err) { setError(friendlyError(err)) }
     setBusy(false)
   }
 
   if (!rows) return error ? <ErrorBox error={error} /> : <Spinner />
   if (threads.length === 0) return <Empty icon={MessagesSquare} title="Todavía no hay conversaciones">Aparecerán aquí cuando WhatsApp esté conectado.</Empty>
+  const pending = threads.filter((t) => t.conv?.needs_human).length
   return (
-    <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-      <div className="card max-h-[70vh] divide-y divide-line overflow-y-auto">
-        {threads.map((t) => (
-          <button key={t.key} onClick={() => setSelected(t.key)} className={`block w-full px-4 py-3 text-left text-sm hover:bg-subtle/60 ${selected === t.key ? 'bg-subtle' : ''}`}>
-            <span className="flex items-center justify-between gap-2">
-              <b className="truncate">{t.client?.full_name || t.phone}</b>
-              {t.unanswered && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" title="Sin responder" />}
-            </span>
-            <span className="block truncate text-muted">{t.messages[0].body}</span>
-            <span className="text-[11px] text-muted">{fmtDateTime(t.messages[0].created_at)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="card flex max-h-[70vh] flex-col p-4">
-        {!thread ? <p className="m-auto text-sm text-muted">Elige una conversación.</p> : (
-          <>
-            <div className="mb-3 flex items-center justify-between border-b border-line pb-3">
-              <div>
-                <p className="font-semibold">{thread.client ? <Link to={`/clientas/${thread.client.id}`} className="hover:underline">{thread.client.full_name}</Link> : 'Número sin ficha'}</p>
-                <p className="text-[13px] text-muted">{thread.phone}</p>
+    <div className="space-y-3">
+      {pending > 0 && (
+        <p className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <b>{pending === 1 ? '1 conversación necesita' : `${pending} conversaciones necesitan`} a recepción.</b> La IA las ha pasado y no contesta hasta que lo hagáis vosotras.
+        </p>
+      )}
+      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+        <div className="card max-h-[70vh] divide-y divide-line overflow-y-auto">
+          {threads.map((t) => (
+            <button key={t.key} onClick={() => setSelected(t.key)} className={`block w-full px-4 py-3 text-left text-sm hover:bg-subtle/60 ${selected === t.key ? 'bg-subtle' : ''}`}>
+              <span className="flex items-center justify-between gap-2">
+                <b className="truncate">{t.client?.full_name || t.phone}</b>
+                {t.conv?.needs_human
+                  ? <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900">Para recepción</span>
+                  : t.unanswered && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" title="Sin responder" />}
+              </span>
+              <span className="block truncate text-muted">{t.messages[0].by_ai && <Bot size={12} className="mr-1 inline -translate-y-px" />}{t.messages[0].body?.replace(/[*_~]/g, '')}</span>
+              <span className="text-[11px] text-muted">{fmtDateTime(t.messages[0].created_at)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="card flex max-h-[70vh] flex-col p-4">
+          {!thread ? <p className="m-auto text-sm text-muted">Elige una conversación.</p> : (
+            <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <div>
+                  <p className="font-semibold">{thread.client ? <Link to={`/clientas/${thread.client.id}`} className="hover:underline">{thread.client.full_name}</Link> : 'Número sin ficha'}</p>
+                  <p className="text-[13px] text-muted">{thread.phone}</p>
+                </div>
+                {thread.phone && <a className="btn-ghost" href={waLink(thread.phone, '')} target="_blank" rel="noreferrer">Abrir en WhatsApp</a>}
               </div>
-              {thread.phone && <a className="btn-ghost" href={waLink(thread.phone, '')} target="_blank" rel="noreferrer">Abrir en WhatsApp</a>}
-            </div>
-            <ul className="flex flex-1 flex-col-reverse gap-2 overflow-y-auto">
-              {thread.messages.map((m) => (
-                <li key={m.id} className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? 'ml-auto bg-emerald-50' : 'bg-subtle'}`}>
-                  <p className="whitespace-pre-line">{m.body}</p>
-                  <p className="mt-1 text-[11px] text-muted">{fmtDateTime(m.created_at)}{m.status === 'failed' ? ` · error: ${m.error}` : ''}</p>
-                </li>
-              ))}
-            </ul>
-            {thread.client ? (
+              {aiOn && thread.conv && (
+                <div className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[13px] ${owner.tone}`}>
+                  <span className="flex items-start gap-2"><Bot size={15} className="mt-0.5 shrink-0" /><span><b>{owner.title}</b>{owner.detail && <span className="block opacity-80">{owner.detail}</span>}</span></span>
+                  <span className="flex gap-1.5">
+                    {owner.key !== 'ai' && <button className="btn-ghost h-8 px-3 text-[13px]" disabled={busy} onClick={() => setOwner('ai')}>Devolver a la IA</button>}
+                    {owner.key !== 'staff' && <button className="btn-ghost h-8 px-3 text-[13px]" disabled={busy} onClick={() => setOwner('staff')}>Contesto yo</button>}
+                  </span>
+                </div>
+              )}
+              <ul className="flex flex-1 flex-col-reverse gap-2 overflow-y-auto">
+                {thread.messages.map((m) => (
+                  <li key={m.id} className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${m.direction === 'out' ? (m.by_ai ? 'ml-auto bg-sky-50' : 'ml-auto bg-emerald-50') : 'bg-subtle'}`}>
+                    <p className="whitespace-pre-line"><WaText text={m.body} /></p>
+                    <p className="mt-1 text-[11px] text-muted">{m.by_ai && <span className="font-medium text-sky-800">IA · </span>}{fmtDateTime(m.created_at)}{m.status === 'failed' ? ` · error: ${m.error}` : ''}</p>
+                  </li>
+                ))}
+              </ul>
               <form onSubmit={reply} className="mt-3 flex gap-2 border-t border-line pt-3">
-                <input className="input" placeholder="Escribe una respuesta…" value={text} onChange={(e) => setText(e.target.value)} />
+                <input className="input" placeholder={aiOn ? 'Escribe una respuesta (la IA dejará de contestar unas horas)…' : 'Escribe una respuesta…'} value={text} onChange={(e) => setText(e.target.value)} />
                 <button className="btn-primary" disabled={busy || !text.trim()}><Send size={15} />Enviar</button>
               </form>
-            ) : <p className="mt-3 text-xs text-muted">Este número no está en las clientas. Créala para poder responder desde aquí.</p>}
-            <div className="mt-2"><ErrorBox error={error} /></div>
-          </>
-        )}
+              <div className="mt-2"><ErrorBox error={error} /></div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
+}
+
+/** Quién lleva la conversación ahora mismo */
+function ownerOf(conv, aiOn) {
+  if (!conv || !aiOn) return { key: 'none' }
+  if (conv.needs_human) return { key: 'human', title: 'Necesita a recepción', detail: conv.handoff_reason, tone: 'bg-amber-50 text-amber-900' }
+  if (conv.ai_paused_until && new Date(conv.ai_paused_until) > new Date()) {
+    return { key: 'staff', title: 'La lleva recepción', detail: `La IA no contesta hasta el ${fmtDateTime(conv.ai_paused_until)}`, tone: 'bg-subtle text-ink' }
+  }
+  return { key: 'ai', title: 'La lleva la IA', detail: 'Contesta sola. Si escribes tú, se aparta unas horas.', tone: 'bg-sky-50 text-sky-900' }
 }
 
 // ── Campañas (envío uno a uno, con consentimiento) ──
