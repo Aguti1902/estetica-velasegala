@@ -268,6 +268,29 @@ export const loadStockMoves = async (productId) =>
 export const loadConversations = async () =>
   ok(await inCenter(supabase.from('messages').select('*, client:clients(id, full_name)').order('created_at', { ascending: false }).limit(400)))
 
+// Cifras de WhatsApp de un periodo
+export async function loadWaStats({ from, to = new Date() }) {
+  const range = (q, col = 'created_at') => q.gte(col, from.toISOString()).lt(col, to.toISOString())
+  const safe = async (q) => { try { return ok(await q) } catch { return [] } }
+  const [messages, aiBooked, handoffs, confirmed] = await Promise.all([
+    safe(range(inCenter(supabase.from('messages').select('kind, status, direction, by_ai, body, appointment_id, channel'))).limit(20000)),
+    safe(range(inCenter(supabase.from('appointments').select('id')).eq('source', 'whatsapp').like('notes', '%IA de WhatsApp%')).limit(5000)),
+    safe(range(inCenter(supabase.from('wa_conversations').select('id')), 'handoff_at').limit(5000)),
+    safe(range(inCenter(supabase.from('appointments').select('id')), 'client_confirmed_at').limit(10000)),
+  ])
+  return { messages, aiBooked: aiBooked.length, handoffs: handoffs.length, confirmed: confirmed.length }
+}
+
+/** Recordatorios de las próximas citas, con su estado */
+export async function loadUpcomingReminders({ centerId, from, to }) {
+  const appts = ok(await supabase.from('appointments')
+    .select('id, starts_at, created_at, status, reminder_sent_at, client_confirmed_at, cancel_reason, client:clients(id, full_name, phone, whatsapp_opt_in), service:services(name)')
+    .eq('center_id', centerId).gte('starts_at', from.toISOString()).lt('starts_at', to.toISOString()).order('starts_at').limit(500))
+  const ids = appts.map((a) => a.id)
+  const msgs = ids.length ? ok(await supabase.from('messages').select('appointment_id, kind, status, direction, body, created_at').in('appointment_id', ids).in('kind', ['reminder', 'reply', 'confirmation']).order('created_at')) : []
+  return appts.map((a) => ({ ...a, messages: msgs.filter((m) => m.appointment_id === a.id) }))
+}
+
 // Conversaciones de WhatsApp: quién las lleva (la IA o recepción) y cuáles necesitan a una persona
 export const loadWaConversations = async () =>
   ok(await inCenter(supabase.from('wa_conversations').select('*').order('updated_at', { ascending: false }).limit(400)))

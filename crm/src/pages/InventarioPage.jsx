@@ -52,7 +52,7 @@ export default function InventarioPage() {
       </div>
       {rows.length === 0 ? <Empty icon={Boxes} title="No hay productos">{isAdmin ? 'Crea los productos de cabina y de venta.' : ''}</Empty> : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="rtable w-full text-sm">
             <thead className="bg-subtle text-left text-xs text-muted">
               <tr><th className="px-4 py-3">Producto</th><th className="px-4 py-3">Categoría</th><th className="px-4 py-3 text-right">Stock</th><th className="px-4 py-3 text-right">PVP</th><th /></tr>
             </thead>

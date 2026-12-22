@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BarChart3, Boxes, CalendarDays, ChevronsUpDown, Gift, LayoutDashboard, LogOut, Menu, MessageCircle,
-  Percent, Plus, Search, Settings, Sparkles, Users, Wallet, X,
+  MoreHorizontal, Percent, Plus, Search, Settings, Sparkles, Users, Wallet, X,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -154,7 +154,7 @@ export default function Layout({ children }) {
     <div className="min-h-full md:pl-64">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 md:block">{sidebar}</aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-night-line bg-night px-4 py-3 text-white md:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-night-line bg-night px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2.5 text-white md:hidden">
         <button onClick={() => setOpenFor(location.pathname)} aria-label="Abrir menú" className="rounded-lg p-1.5 hover:bg-white/10"><Menu size={20} /></button>
         <BrandMark height={20} />
         <span className="flex gap-1">
@@ -165,7 +165,7 @@ export default function Layout({ children }) {
       {open && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpenFor(null)} />
-          <aside className="absolute inset-y-0 left-0 w-72">
+          <aside className="absolute inset-y-0 left-0 w-[82vw] max-w-72 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-night">
             {sidebar}
             <button onClick={() => setOpenFor(null)} className="absolute top-4 right-3 rounded-lg p-1.5 text-night-text hover:bg-white/10" aria-label="Cerrar menú"><X size={18} /></button>
           </aside>
@@ -173,29 +173,47 @@ export default function Layout({ children }) {
       )}
 
       {DEMO && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 md:px-8">
-          <span><b>Versión de prueba.</b> Datos inventados, guardados solo en este ordenador. No se envía ningún WhatsApp.</span>
+        <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs text-amber-900 md:flex-wrap md:px-8 md:py-2">
+          <span><b>Versión de prueba.</b> <span className="hidden sm:inline">Datos inventados, guardados solo en este ordenador. No se envía ningún WhatsApp.</span><span className="sm:hidden">Datos inventados.</span></span>
           <button
             className="font-medium underline-offset-2 hover:underline"
             onClick={() => { if (window.confirm('¿Borrar todo lo que has probado y volver a los datos de ejemplo del principio?')) resetDemoData() }}
-          >Volver a los datos del principio</button>
+          ><span className="hidden sm:inline">Volver a los datos del principio</span><span className="sm:hidden">Reiniciar</span></button>
         </div>
       )}
-      <main className="mx-auto max-w-[1440px] px-4 py-6 md:px-8 md:py-8">
+      <main className="mx-auto max-w-[1440px] px-4 pt-5 pb-[calc(88px+env(safe-area-inset-bottom))] md:px-8 md:py-8">
         {settings.error && <ErrorBox error={settings.error} />}
         {!settings.loaded && !settings.error ? <Spinner /> : <div key={settings.center?.id || 'sin-clinica'}>{children}</div>}
       </main>
 
-      <button
-        onClick={() => nav('/agenda?nueva=1')}
-        className="fixed right-4 bottom-4 z-20 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-white shadow-lg shadow-accent/40 md:hidden"
-        aria-label="Nueva cita"
-      >
-        <Plus size={22} />
-      </button>
+      {/* Barra inferior del móvil, como en una app */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Principal">
+        <div className="mx-auto grid max-w-md grid-cols-5 items-end px-1">
+          {[
+            { to: '/inicio', label: 'Inicio', icon: LayoutDashboard },
+            { to: '/agenda', label: 'Agenda', icon: CalendarDays },
+          ].map((n) => <TabLink key={n.to} {...n} />)}
+          <button onClick={() => (location.pathname === '/agenda' ? window.dispatchEvent(new Event('crm:new-appointment')) : nav('/agenda?nueva=1'))} className="flex flex-col items-center gap-1 pt-1.5 pb-2 text-[11px] font-medium text-accent" aria-label="Nueva cita">
+            <span className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-accent text-white shadow-lg shadow-accent/35 ring-4 ring-white"><Plus size={22} /></span>
+            Nueva cita
+          </button>
+          <TabLink to="/clientas" label="Clientas" icon={Users} />
+          <button onClick={() => setOpenFor(location.pathname)} className={`flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-medium ${open ? 'text-ink' : 'text-muted'}`}>
+            <MoreHorizontal size={22} strokeWidth={1.8} />Más
+          </button>
+        </div>
+      </nav>
 
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       {assistant && settings.center && <AssistantPanel key={settings.center.id} onClose={() => setAssistant(false)} />}
     </div>
+  )
+}
+
+function TabLink({ to, label, icon: Icon }) {
+  return (
+    <NavLink to={to} className={({ isActive }) => `flex flex-col items-center gap-1 pt-2.5 pb-2 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`}>
+      {({ isActive }) => <><Icon size={22} strokeWidth={isActive ? 2.2 : 1.8} />{label}</>}
+    </NavLink>
   )
 }

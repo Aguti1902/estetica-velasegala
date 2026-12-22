@@ -14,11 +14,12 @@ import m6 from '../../supabase/migrations/0006_clinicas_independientes.sql?raw'
 import m7 from '../../supabase/migrations/0007_reserva_online.sql?raw'
 import m8 from '../../supabase/migrations/0008_ia_whatsapp.sql?raw'
 import m9 from '../../supabase/migrations/0009_todo_reservable.sql?raw'
+import m10 from '../../supabase/migrations/0010_envios_automaticos.sql?raw'
 import { errorResponse, handleRest, handleRpc, loadMeta } from './postgrest'
 import { seedDemo } from './seed'
 
 export const DEMO_URL = 'https://demo.local'
-const DB_NAME = typeof indexedDB === 'undefined' ? 'memory://' : 'idb://velasegala-crm-prueba-v3'
+const DB_NAME = typeof indexedDB === 'undefined' ? 'memory://' : 'idb://velasegala-crm-prueba-v4'
 const SCHEMA_VERSION = 8
 
 let dbPromise = null
@@ -28,14 +29,14 @@ async function open() {
   const db = new PGlite(DB_NAME, { extensions: { btree_gist }, relaxedDurability: true })
   await db.waitReady
   // La versión anterior de los datos de prueba ya no sirve: se borra
-  try { indexedDB?.deleteDatabase?.('/pglite/velasegala-crm-prueba-v1'); indexedDB?.deleteDatabase?.('/pglite/velasegala-crm-prueba-v2') } catch { /* nada */ }
+  try { indexedDB?.deleteDatabase?.('/pglite/velasegala-crm-prueba-v1'); indexedDB?.deleteDatabase?.('/pglite/velasegala-crm-prueba-v2'); indexedDB?.deleteDatabase?.('/pglite/velasegala-crm-prueba-v3') } catch { /* nada */ }
   const has = (await db.query(`select to_regclass('public.demo_meta') as t`)).rows[0].t
   if (!has) {
     // Todo de una vez: más rápido y, si algo falla, no queda a medias
     await db.exec('begin')
     try {
       await db.exec(stubs)
-      for (const sql of [m1, m3, m4, m5, m6, m7, m8, m9]) await db.exec(sql)
+      for (const sql of [m1, m3, m4, m5, m6, m7, m8, m9, m10]) await db.exec(sql)
       await db.exec(`create table public.demo_meta (version int not null, seeded_at timestamptz not null default now()); revoke all on public.demo_meta from anon, authenticated;`)
       await seedDemo(db)
       await db.query('insert into public.demo_meta (version) values ($1)', [SCHEMA_VERSION])

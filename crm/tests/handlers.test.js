@@ -26,7 +26,7 @@ function fullAppt() {
 
 beforeEach(() => {
   calls = []
-  appointment = { id: APPT, center_id: 'cv', client_id: 'c1', status: 'confirmed', starts_at: new Date(Date.now() + 20 * 3600e3).toISOString(), notes: null, reminder_sent_at: null }
+  appointment = { id: APPT, center_id: 'cv', client_id: 'c1', status: 'confirmed', starts_at: new Date(Date.now() + 20 * 3600e3).toISOString(), created_at: new Date(Date.now() - 72 * 3600e3).toISOString(), notes: null, reminder_sent_at: null }
   globalThis.fetch = async (url, opts = {}) => {
     const method = opts.method || 'GET'
     const body = opts.body ? JSON.parse(opts.body) : null
@@ -43,7 +43,7 @@ beforeEach(() => {
     if (u.includes('/rest/v1/messages')) return json([{ id: 'm' }], 201)
     if (u.includes('/rest/v1/clients')) return json([{ id: 'c1', full_name: 'Laura Pérez' }])
     if (u.includes('/rest/v1/appointments') && method === 'GET' && u.includes('select=*,client')) return json([fullAppt()])
-    if (u.includes('/rest/v1/appointments') && method === 'GET') return json([{ id: APPT }])
+    if (u.includes('/rest/v1/appointments') && method === 'GET') return json([{ ...appointment }])
     if (u.includes('/rest/v1/appointments') && method === 'PATCH') {
       if (u.includes('reminder_sent_at=is.null') && appointment.reminder_sent_at) return json([])
       Object.assign(appointment, body)

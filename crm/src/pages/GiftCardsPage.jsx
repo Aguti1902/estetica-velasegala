@@ -69,7 +69,7 @@ export default function GiftCardsPage() {
         </Empty>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="rtable w-full text-sm">
             <thead className="bg-subtle text-left text-xs text-muted">
               <tr><th className="px-4 py-3">Código</th><th className="px-4 py-3">Para</th><th className="px-4 py-3">La compró</th><th className="px-4 py-3">Saldo</th><th className="px-4 py-3">Válida hasta</th><th className="px-4 py-3">Estado</th></tr>
             </thead>

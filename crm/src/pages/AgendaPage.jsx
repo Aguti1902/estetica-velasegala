@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarDays, ChevronLeft, ChevronRight, DoorOpen, Lock, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Columns3, DoorOpen, List, Lock, Plus } from 'lucide-react'
 import { useSettings } from '../lib/settings'
 import { loadAppointments, loadBlocks } from '../lib/data'
 import { friendlyError } from '../lib/errors'
@@ -34,6 +34,8 @@ export default function AgendaPage() {
   const [recording, setRecording] = useState(null)
   const [showCancelled, setShowCancelled] = useState(false)
   const [now, setNow] = useState(() => new Date())
+  // En el móvil, la agenda se ve como lista; en el ordenador, por cabinas
+  const [mode, setMode] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches ? 'lista' : 'cabinas'))
 
   const center = s.center
   const nextDay = useMemo(() => addMinutes(day, 24 * 60), [day])
@@ -49,10 +51,12 @@ export default function AgendaPage() {
   const [version, setVersion] = useState(0)
   const reload = useCallback(() => setVersion((v) => v + 1), [])
 
-  // Si el asistente cambia citas, la agenda se refresca
+  // Si el asistente cambia citas, la agenda se refresca; «Nueva cita» de la barra del móvil abre el formulario
   useEffect(() => {
+    const onNew = () => setEditing({ starts_at: new Date(Math.ceil(Date.now() / 900000) * 900000).toISOString() })
     window.addEventListener('crm:changed', reload)
-    return () => window.removeEventListener('crm:changed', reload)
+    window.addEventListener('crm:new-appointment', onNew)
+    return () => { window.removeEventListener('crm:changed', reload); window.removeEventListener('crm:new-appointment', onNew) }
   }, [reload])
 
   useEffect(() => {
@@ -151,9 +155,13 @@ export default function AgendaPage() {
               <button className="h-9 border-x border-line px-3 text-sm font-medium hover:bg-subtle" onClick={() => goTo(startOfDay(new Date()))}>Hoy</button>
               <button className="flex h-9 w-9 items-center justify-center rounded-r-[9px] text-muted hover:bg-subtle hover:text-ink" onClick={() => shift(1)} aria-label="Día siguiente"><ChevronRight size={17} /></button>
             </div>
-            <input type="date" className="input h-9 w-auto py-0" value={toDateKey(day)} onChange={(e) => e.target.value && goTo(startOfDay(new Date(`${e.target.value}T12:00`)))} aria-label="Ir a un día" />
+            <input type="date" className="input h-9 w-auto py-0 max-md:hidden" value={toDateKey(day)} onChange={(e) => e.target.value && goTo(startOfDay(new Date(`${e.target.value}T12:00`)))} aria-label="Ir a un día" />
+            <div className="flex items-center rounded-[9px] border border-line bg-white p-0.5" role="group" aria-label="Vista">
+              <button className={`flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm ${mode === 'lista' ? 'bg-night text-white' : 'text-muted'}`} onClick={() => setMode('lista')} aria-pressed={mode === 'lista'}><List size={15} />Lista</button>
+              <button className={`flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm ${mode === 'cabinas' ? 'bg-night text-white' : 'text-muted'}`} onClick={() => setMode('cabinas')} aria-pressed={mode === 'cabinas'}><Columns3 size={15} />Cabinas</button>
+            </div>
             <button className="btn-ghost" onClick={() => setBlocking({ starts_at: addMinutes(day, (hours[0]?.[0] ?? 540)).toISOString() })}><Lock size={15} />Bloquear</button>
-            <button className="btn-primary" onClick={() => setEditing({ starts_at: addMinutes(day, Math.max(fromMin, 540)).toISOString() })}><Plus size={16} />Nueva cita</button>
+            <button className="btn-primary max-md:hidden" onClick={() => setEditing({ starts_at: addMinutes(day, Math.max(fromMin, 540)).toISOString() })}><Plus size={16} />Nueva cita</button>
           </>
         }
       />
@@ -167,6 +175,15 @@ export default function AgendaPage() {
         </label>
       </div>
 
+      <DayStrip day={day} onPick={goTo} />
+
+      {mode === 'lista' ? (
+        <AgendaList
+          loading={loading} items={visible} blocks={blocks} now={now} day={day} s={s}
+          onOpen={setEditing} onBlock={setBlocking} blockLabel={blockLabel}
+          onNew={() => setEditing({ starts_at: addMinutes(day, Math.max(fromMin, 540)).toISOString() })}
+        />
+      ) : (
       <div className={`card overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
         <div className="flex min-w-full">
           {/* Horas */}
@@ -249,6 +266,7 @@ export default function AgendaPage() {
           })}
         </div>
       </div>
+      )}
 
       {editing && (
         <AppointmentModal
@@ -267,5 +285,82 @@ export default function AgendaPage() {
       {recording && <RecordModal appointment={recording} onClose={() => setRecording(null)} onSaved={() => setRecording(null)} />}
       {blocking && <BlockModal initial={blocking} onClose={() => setBlocking(null)} onSaved={() => { setBlocking(null); reload() }} />}
     </div>
+  )
+}
+
+/** Tira de días de la semana para cambiar de día con el dedo */
+function DayStrip({ day, onPick }) {
+  const today = startOfDay(new Date())
+  const dow = (day.getDay() + 6) % 7
+  const monday = startOfDay(addMinutes(day, -dow * 24 * 60 + 120))
+  const days = Array.from({ length: 7 }, (_, i) => startOfDay(addMinutes(monday, i * 24 * 60 + 120)))
+  const wd = new Intl.DateTimeFormat('es-ES', { weekday: 'short' })
+  return (
+    <div className="mb-4 grid grid-cols-7 gap-1 md:hidden">
+      {days.map((d) => {
+        const sel = toDateKey(d) === toDateKey(day)
+        const isToday = toDateKey(d) === toDateKey(today)
+        return (
+          <button key={d.toISOString()} onClick={() => onPick(d)}
+            className={`flex flex-col items-center rounded-[12px] py-2 text-xs ${sel ? 'bg-night text-white' : isToday ? 'bg-accent-soft text-accent' : 'bg-white text-muted'} border ${sel ? 'border-night' : 'border-line'}`}>
+            <span className="capitalize">{wd.format(d).replace('.', '')}</span>
+            <span className={`mt-0.5 text-[17px] font-semibold ${sel ? 'text-white' : 'text-ink'}`}>{d.getDate()}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Agenda en lista: lo cómodo en el móvil */
+function AgendaList({ loading, items, blocks, now, day, s, onOpen, onBlock, blockLabel, onNew }) {
+  const rows = [
+    ...items.map((a) => ({ kind: 'a', at: new Date(a.starts_at), a })),
+    ...blocks.map((b) => ({ kind: 'b', at: new Date(b.starts_at), b })),
+  ].sort((x, y) => x.at - y.at)
+  const isToday = toDateKey(now) === toDateKey(day)
+  const nowIdx = isToday ? rows.findIndex((r) => r.at > now) : -1
+  if (!rows.length) {
+    return (
+      <div className={`card px-6 py-12 text-center ${loading ? 'opacity-60' : ''}`}>
+        <p className="font-medium">No hay citas este día</p>
+        <button className="btn-primary mt-4" onClick={onNew}><Plus size={16} />Nueva cita</button>
+      </div>
+    )
+  }
+  return (
+    <ul className={`space-y-2 ${loading ? 'opacity-60' : ''}`}>
+      {rows.map((r, i) => (
+        <li key={r.kind + (r.a?.id || r.b?.id)}>
+          {i === nowIdx && (
+            <div className="my-2 flex items-center gap-2 text-xs font-medium text-accent"><span className="h-2 w-2 rounded-full bg-accent" />Ahora · {fmtTime(now)}<span className="h-px flex-1 bg-accent/40" /></div>
+          )}
+          {r.kind === 'b' ? (
+            <button onClick={() => onBlock(r.b)} className="flex w-full items-center gap-3 rounded-[12px] border border-dashed border-[#d9d1c6] bg-subtle px-4 py-3 text-left text-sm text-muted">
+              <Lock size={15} className="shrink-0" />
+              <span className="tabular w-[92px] shrink-0">{fmtTime(r.b.starts_at)}–{fmtTime(r.b.ends_at)}</span>
+              <span className="truncate">{r.b.reason || blockLabel(r.b)}</span>
+            </button>
+          ) : (
+            <button onClick={() => onOpen(r.a)} className={`flex w-full items-stretch gap-3 rounded-[12px] border border-line bg-white p-3 text-left active:bg-subtle ${r.a.status === 'cancelled' ? 'opacity-50' : ''}`}>
+              <span className="w-1 shrink-0 rounded-full" style={{ background: r.a.service?.color || '#8b6a48' }} />
+              <span className="tabular w-[46px] shrink-0 pt-0.5 text-sm">
+                <b className="block">{fmtTime(r.a.starts_at)}</b>
+                <span className="text-xs text-muted">{fmtTime(r.a.ends_at)}</span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate font-semibold ${r.a.status === 'cancelled' ? 'line-through' : ''}`}>{r.a.client?.full_name || 'Sin clienta'}</span>
+                <span className="block truncate text-[13px] text-muted">
+                  {r.a.service?.name || 'Sin tratamiento'}
+                  {r.a.room_id && s.roomsById[r.a.room_id] ? ` · ${s.roomsById[r.a.room_id].name}` : ''}
+                  {r.a.staff_id && s.staffById[r.a.staff_id] ? ` · ${s.staffById[r.a.staff_id].full_name}` : ''}
+                </span>
+                <span className="mt-1.5 inline-block"><StatusBadge status={r.a.status} /></span>
+              </span>
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }

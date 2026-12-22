@@ -195,7 +195,7 @@ function DayBars({ data }) {
 function Table({ rows, cols }) {
   if (!rows.length) return <p className="text-sm text-muted">Sin datos.</p>
   return (
-    <table className="w-full text-sm">
+    <table className="rtable w-full text-sm">
       <thead className="text-left text-xs text-muted"><tr>{cols.map(([h, , right]) => <th key={h} className={`pb-2 ${right ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-line">{cols.map(([h, fn, right]) => <td key={h} className={`py-2 ${right ? 'text-right' : ''}`}>{fn(r)}</td>)}</tr>)}</tbody>
     </table>

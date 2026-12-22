@@ -1,0 +1,66 @@
+{
+  "name": "CRM · Clíniques Segalà",
+  "short_name": "Segalà CRM",
+  "description": "Agenda, clientas, caja y WhatsApp de la clínica.",
+  "lang": "es",
+  "dir": "ltr",
+  "id": "/?app=segala",
+  "start_url": "/inicio?app=segala",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#161514",
+  "theme_color": "#161514",
+  "icons": [
+    {
+      "src": "/brands/segala/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brands/segala/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brands/segala/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Agenda",
+      "url": "/agenda",
+      "icons": [
+        {
+          "src": "/brands/segala/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Nueva cita",
+      "url": "/agenda?nueva=1",
+      "icons": [
+        {
+          "src": "/brands/segala/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Clientas",
+      "url": "/clientas",
+      "icons": [
+        {
+          "src": "/brands/segala/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

@@ -479,7 +479,7 @@ function PaymentsTab({ clientId, version }) {
   const total = rows.reduce((t, r) => t + Number(r.amount), 0)
   return rows.length === 0 ? <Empty title="Sin pagos" /> : (
     <div className="card overflow-hidden">
-      <table className="w-full text-sm">
+      <table className="rtable w-full text-sm">
         <thead className="bg-subtle text-left text-xs text-muted"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Concepto</th><th className="px-4 py-3">Forma</th><th className="px-4 py-3 text-right">Importe</th></tr></thead>
         <tbody>
           {rows.map((r) => (

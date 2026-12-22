@@ -78,3 +78,30 @@ h1, h2, h3, .font-display { letter-spacing: -0.02em; }
   #print-root { display: block; }
   .print-break { break-after: page; }
 }
+
+/* ── Móvil: como una app ── */
+@media (max-width: 767px) {
+  /* Inputs de 16 px: el iPhone no hace zoom al escribir */
+  input, select, textarea { font-size: 16px !important; }
+  /* Botones algo más altos para el dedo */
+  .btn { height: 40px; }
+}
+/* Tablas que en el móvil se leen como tarjetas (cada celda con su título) */
+@media (max-width: 639px) {
+  table.rtable thead { display: none; }
+  table.rtable, table.rtable tbody { display: block; width: 100%; }
+  table.rtable tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px;
+    padding: 14px 16px; border-bottom: 1px solid var(--color-line);
+  }
+  table.rtable tr:last-child { border-bottom: 0; }
+  table.rtable td { display: block; padding: 0 !important; text-align: left !important; border: 0 !important; min-width: 0; white-space: normal; }
+  table.rtable td:empty { display: none; }
+  table.rtable td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 1px;
+    font-size: 11px; font-weight: 500; color: var(--color-muted);
+  }
+  table.rtable td.rt-wide { grid-column: 1 / -1; }
+}
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.safe-top { padding-top: env(safe-area-inset-top); }

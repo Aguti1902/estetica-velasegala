@@ -44,6 +44,19 @@ export function sendAppointmentTemplate({ phone, template, params, appointmentId
   }, phoneId)
 }
 
+/** Plantilla sin botones (indicaciones, cuidados, seguimiento, cumpleaños, reactivación) */
+export function sendTemplate({ phone, template, params, phoneId }) {
+  return post({
+    to: phoneToWa(phone),
+    type: 'template',
+    template: {
+      name: template,
+      language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'es' },
+      components: params.length ? [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text: String(text).slice(0, 900) })) }] : [],
+    },
+  }, phoneId)
+}
+
 /** Texto libre: solo se puede enviar si la clienta ha escrito en las últimas 24 h */
 export function sendText({ phone, text, phoneId }) {
   return post({ to: phoneToWa(phone), type: 'text', text: { body: text } }, phoneId)

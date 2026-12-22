@@ -74,4 +74,14 @@ export function applyBrand(brand) {
   if (icon) icon.href = brand.favicon
   const theme = document.querySelector('meta[name="theme-color"]')
   if (theme) theme.content = c.night
+  // App instalable: icono y nombre de la clínica
+  const slug = brand.key || (brand.favicon || '').split('/')[2]
+  if (slug) {
+    const manifest = document.querySelector('link[rel="manifest"]')
+    if (manifest) manifest.href = `/brands/${slug}/manifest.webmanifest`
+    const touch = document.querySelector('link[rel="apple-touch-icon"]')
+    if (touch) touch.href = `/brands/${slug}/apple-touch-icon.png`
+    const title = document.querySelector('meta[name="apple-mobile-web-app-title"]')
+    if (title) title.content = slug === 'vela' ? 'Vela CRM' : 'Segalà CRM'
+  }
 }

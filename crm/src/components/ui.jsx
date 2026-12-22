@@ -9,23 +9,24 @@ export function Modal({ title, subtitle, onClose, children, footer, wide = false
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0f0e0d]/45 p-4 pt-[6vh] backdrop-blur-[3px]" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#0f0e0d]/45 backdrop-blur-[3px] sm:items-start sm:p-4 sm:pt-[6vh]" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
-        className={`w-full overflow-hidden rounded-2xl border border-line bg-white shadow-2xl shadow-black/15 ${wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-xl'}`}
+        className={`flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[20px] border border-line bg-white shadow-2xl shadow-black/15 sm:max-h-none sm:rounded-2xl ${wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-3xl' : 'max-w-xl'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4">
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line sm:hidden" />
+        <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-3 pb-4 sm:px-6 sm:pt-5">
           <div>
             <h2 className="text-lg font-semibold">{title}</h2>
             {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
           </div>
           <button onClick={onClose} className="-mr-2 rounded-lg p-2 text-muted transition hover:bg-subtle hover:text-ink" aria-label="Cerrar"><X size={18} /></button>
         </div>
-        <div className="px-6 pb-5">{children}</div>
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-subtle/60 px-6 py-3.5">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:overflow-visible sm:px-6">{children}</div>
+        {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-subtle/60 px-5 py-3.5 pb-[max(14px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-3.5">{footer}</div>}
       </div>
     </div>
   )
@@ -101,11 +102,11 @@ export function Empty({ title, children, icon: Icon = Inbox, action }) {
 
 export function PageHeader({ title, subtitle, actions, icon: Icon }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7 sm:gap-4">
       <div className="flex items-center gap-3.5">
         {Icon && <span className="hidden h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-accent sm:flex"><Icon size={20} /></span>}
         <div>
-          <h1 className="text-[26px] leading-tight font-semibold">{title}</h1>
+          <h1 className="text-[24px] leading-tight font-semibold sm:text-[26px]">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
         </div>
       </div>

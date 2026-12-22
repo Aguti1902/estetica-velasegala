@@ -104,7 +104,7 @@ export default function ComisionesPage() {
             ))}
           </div>
           <div className="card overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rtable w-full text-sm">
               <thead className="bg-subtle text-left text-xs text-muted">
                 <tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Profesional</th><th className="px-4 py-3">Clienta · tratamiento</th><th className="px-4 py-3 text-right">Cita</th><th className="px-4 py-3 text-right">%</th><th className="px-4 py-3 text-right">Comisión</th><th className="px-4 py-3">Estado</th></tr>
               </thead>

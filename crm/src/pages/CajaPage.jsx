@@ -97,7 +97,7 @@ export default function CajaPage() {
 
       {!rows ? <Spinner /> : rows.length === 0 ? <Empty icon={Receipt} title="Sin cobros este día" /> : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="rtable w-full text-sm">
             <thead className="bg-subtle text-left text-xs text-muted">
               <tr><th className="px-4 py-3">Hora</th><th className="px-4 py-3">Clienta</th><th className="px-4 py-3">Concepto</th><th className="px-4 py-3">Forma</th><th className="px-4 py-3">Cobró</th><th className="px-4 py-3 text-right">Importe</th>{isAdmin && !closing && <th />}</tr>
             </thead>

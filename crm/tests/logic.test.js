@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import {
   appointmentParams, buttonPayloads, firstName, parsePayload, phoneToWa, replyText, waToPhone,
 } from '../api/_lib/templates.js'
-import { reminderWindow } from '../api/_lib/reminders.js'
+import { reminderAt, reminderDue, reminderLeadHours } from '../api/_lib/reminders.js'
 import { validSignature } from '../api/_lib/whatsapp.js'
 import { assignLanes, visibleRange } from '../src/lib/agendaLayout.js'
 import { parseDayHours, formatDayHours } from '../src/lib/hours.js'
@@ -52,12 +52,26 @@ test('teléfonos', () => {
   assert.equal(firstName('  Ana  María '), 'Ana')
 })
 
-test('ventana de recordatorios', () => {
-  const now = new Date('2027-01-10T10:00:00Z')
-  const w = reminderWindow(now, 24)
-  assert.equal(w.from.toISOString(), '2027-01-10T12:00:00.000Z')
-  assert.equal(w.to.toISOString(), '2027-01-11T10:00:00.000Z')
-  assert.equal(w.createdBefore.toISOString(), '2027-01-10T09:00:00.000Z')
+test('recordatorio: 24 h antes, 6 h si se reservó tarde, nada si se reservó con menos de 6 h', () => {
+  const at = (h) => new Date(Date.parse('2027-01-11T10:00:00Z') - h * 3600e3).toISOString()
+  const appt = (createdHoursBefore) => ({ starts_at: '2027-01-11T10:00:00Z', created_at: at(createdHoursBefore), status: 'confirmed', reminder_sent_at: null })
+  // Reservada con 3 días: 24 h antes
+  assert.equal(reminderLeadHours(appt(72)), 24)
+  assert.equal(reminderAt(appt(72)).toISOString(), '2027-01-10T10:00:00.000Z')
+  assert.equal(reminderDue(appt(72), new Date(at(25))), false)
+  assert.equal(reminderDue(appt(72), new Date(at(23.9))), true)
+  // Reservada con 10 h: 6 h antes
+  assert.equal(reminderLeadHours(appt(10)), 6)
+  assert.equal(reminderDue(appt(10), new Date(at(8))), false)
+  assert.equal(reminderDue(appt(10), new Date(at(5.9))), true)
+  // Reservada con 4 h: ninguno
+  assert.equal(reminderLeadHours(appt(4)), null)
+  assert.equal(reminderDue(appt(4), new Date(at(3))), false)
+  // Ya enviado o cancelada: no
+  assert.equal(reminderDue({ ...appt(72), reminder_sent_at: at(24) }, new Date(at(20))), false)
+  assert.equal(reminderDue({ ...appt(72), status: 'cancelled' }, new Date(at(20))), false)
+  // Si la cita ya empieza en menos de 1 h, no
+  assert.equal(reminderDue(appt(72), new Date(at(0.5))), false)
 })
 
 test('firma de Meta', () => {

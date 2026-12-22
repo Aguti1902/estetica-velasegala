@@ -1,16 +1,17 @@
-import { Bot, BellRing, Cake, CalendarClock, CheckCheck, ClipboardList, FileText, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, Send, Sparkles, UserRoundX } from 'lucide-react'
+import { Bot, BellRing, CalendarClock, CheckCheck, FileText, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, Send, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import {
-  loadBirthdays, loadConversations, loadFutureClientIds, loadWaConversations, setConversationOwner, loadInactiveClients, loadSentToday, loadUpcomingAppointments,
+  loadConversations, loadFutureClientIds, loadWaConversations, setConversationOwner, loadInactiveClients, loadUpcomingReminders, loadWaStats,
   logManualMessage, saveRow, searchClients,
 } from '../lib/data'
 import { callApi } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 import { addMinutes, fmtDate, fmtDateTime, fmtTime, startOfDay } from '../lib/format'
-import { fillTemplate, isBirthday, varsFor, waLink } from '../lib/messages'
+import { fillTemplate, varsFor, waLink } from '../lib/messages'
+import { reminderAt } from '../../api/_lib/reminders.js'
 import CategoryBadge from '../components/CategoryBadge'
 import WaText from '../components/WaText'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Tabs } from '../components/ui'
@@ -18,12 +19,12 @@ import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Tabs } from '../com
 export default function MensajesPage() {
   const { isAdmin } = useAuth()
   const [tab, setTab] = useState('hoy')
-  const TABS = [['hoy', 'Recordatorios de hoy', BellRing], ['bandeja', 'Conversaciones', MessagesSquare], ['campana', 'Campañas', Megaphone], ...(isAdmin ? [['plantillas', 'Plantillas', FileText]] : [])]
+  const TABS = [['hoy', 'Resumen', BellRing], ['bandeja', 'Conversaciones', MessagesSquare], ['campana', 'Campañas', Megaphone], ...(isAdmin ? [['plantillas', 'Plantillas', FileText]] : [])]
   return (
     <div>
       <PageHeader icon={MessageCircle} title="WhatsApp" subtitle="Recordatorios, conversaciones, campañas y plantillas" />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
-      {tab === 'hoy' && <TodayTab />}
+      {tab === 'hoy' && <SummaryTab />}
       {tab === 'bandeja' && <InboxTab />}
       {tab === 'campana' && <CampaignTab />}
       {tab === 'plantillas' && <TemplatesTab />}
@@ -31,141 +32,211 @@ export default function MensajesPage() {
   )
 }
 
-// ── Centro de recordatorios ──────────────────
-function TodayTab() {
+// ── Resumen: cifras y envíos automáticos ─────
+const KIND_LABEL = {
+  confirmation: 'Confirmación al reservar', reminder: 'Recordatorio de la cita', pre: 'Indicaciones antes', post: 'Cuidados después',
+  followup: 'Seguimiento', birthday: 'Cumpleaños', reactivation: 'Reactivación', campaign: 'Campañas', free: 'Respuestas', cancellation: 'Cancelaciones',
+}
+const AUTO = [
+  ['pre', 'Indicaciones antes del tratamiento', 'El día antes a las 10:00, si el tratamiento tiene indicaciones.'],
+  ['post', 'Cuidados después del tratamiento', 'Al terminar la cita, si el tratamiento tiene cuidados.'],
+  ['followup', 'Seguimiento después de la visita', 'A los días que pongas en Ajustes → General, a las 11:00.'],
+  ['birthday', 'Felicitación de cumpleaños', 'El día de su cumpleaños a las 10:00. Solo a quien acepta promociones.'],
+  ['reactivation', 'Reactivación', 'Los martes a las 11:00, a quien no viene hace tiempo y no tiene cita (máx. 25). Solo con promociones aceptadas.'],
+]
+const PERIODS = [['hoy', 'Hoy', 0], ['7', '7 días', 7], ['30', '30 días', 30]]
+const pct = (a, b) => (b ? `${Math.round((a / b) * 100)} %` : '—')
+
+function SummaryTab() {
   const s = useSettings()
-  const [data, setData] = useState(null)
+  const { isAdmin } = useAuth()
+  const [period, setPeriod] = useState('7')
+  const [stats, setStats] = useState(null)
+  const [upcoming, setUpcoming] = useState(null)
   const [error, setError] = useState('')
-  const [sent, setSent] = useState(new Set())
+  const connected = Boolean(s.center?.wa_phone_id)
 
   useEffect(() => {
     if (!s.center) return
     let cancelled = false
-    const today = startOfDay(new Date())
-    const followFrom = addMinutes(today, -s.crmSettings.followup_days * 24 * 60)
-    Promise.all([
-      loadUpcomingAppointments({ centerId: s.center.id, from: followFrom, to: addMinutes(today, 48 * 60) }),
-      loadBirthdays(),
-      loadInactiveClients(s.crmSettings.inactive_days),
-      loadFutureClientIds(),
-      loadSentToday(['reminder', 'pre', 'post', 'followup', 'birthday', 'reactivation']),
-    ]).then(([appts, birthdays, inactive, future, sentToday]) => {
-      if (cancelled) return
-      const tomorrow = addMinutes(today, 24 * 60)
-      const followDay = followFrom
-      setSent(new Set(sentToday.map((m) => `${m.kind}:${m.appointment_id || m.client_id}`)))
-      setData({
-        tomorrow: appts.filter((a) => new Date(a.starts_at) >= tomorrow && ['confirmed', 'pending'].includes(a.status)),
-        doneToday: appts.filter((a) => new Date(a.starts_at) >= today && new Date(a.starts_at) < tomorrow && a.status === 'completed'),
-        followUp: appts.filter((a) => new Date(a.starts_at) >= followDay && new Date(a.starts_at) < addMinutes(followDay, 24 * 60) && a.status === 'completed'),
-        birthdays: birthdays.filter((c) => isBirthday(c.birth_date)),
-        inactive: inactive.filter((c) => !future.has(c.id) && c.marketing_opt_in),
-      })
-    }).catch((e) => { if (!cancelled) setError(friendlyError(e)) })
+    const days = PERIODS.find((p) => p[0] === period)[2]
+    const from = addMinutes(startOfDay(new Date()), -days * 24 * 60)
+    loadWaStats({ from }).then((r) => { if (!cancelled) setStats(r) }).catch((e) => { if (!cancelled) setError(friendlyError(e)) })
     return () => { cancelled = true }
-  }, [s.center, s.crmSettings])
+  }, [s.center, period])
 
-  if (!data) return error ? <ErrorBox error={error} /> : <Spinner />
+  useEffect(() => {
+    if (!s.center) return
+    let cancelled = false
+    const now = new Date()
+    loadUpcomingReminders({ centerId: s.center.id, from: now, to: addMinutes(now, 48 * 60) })
+      .then((r) => { if (!cancelled) setUpcoming(r) }).catch((e) => { if (!cancelled) setError(friendlyError(e)) })
+    return () => { cancelled = true }
+  }, [s.center])
 
-  const tpl = (k) => s.templatesByKey[k]
-  const apptItem = (kind, a, extra = {}) => ({
-    key: `${kind}:${a.id}`, kind, clientId: a.client?.id, appointmentId: a.id, name: a.client?.full_name, phone: a.client?.phone,
-    detail: `${fmtDate(a.starts_at)} ${fmtTime(a.starts_at)} · ${a.service?.name || 'Sin tratamiento'}`,
-    text: fillTemplate(tpl(kind)?.body, { ...varsFor({ client: a.client, appointment: a, service: a.service, center: s.center }), ...extra }),
-    auto: kind === 'reminder' ? Boolean(a.reminder_sent_at) : false,
-  })
+  const k = useMemo(() => {
+    if (!stats) return null
+    const out = stats.messages.filter((m) => m.direction === 'out')
+    const auto = out.filter((m) => m.channel !== 'manual' && !m.by_ai && m.kind !== 'free')
+    const okSent = auto.filter((m) => m.status !== 'failed')
+    const read = okSent.filter((m) => m.status === 'read')
+    const reminders = okSent.filter((m) => m.kind === 'reminder')
+    const replies = stats.messages.filter((m) => m.direction === 'in' && m.kind === 'reply')
+    const change = replies.filter((m) => /cambi|cancel/i.test(m.body || ''))
+    const remindedIds = new Set(reminders.map((m) => m.appointment_id))
+    const answered = new Set(replies.map((m) => m.appointment_id))
+    const byKind = {}
+    for (const m of auto) {
+      const x = (byKind[m.kind] ||= { sent: 0, read: 0, failed: 0 })
+      if (m.status === 'failed') x.failed++
+      else { x.sent++; if (m.status === 'read') x.read++ }
+    }
+    return {
+      sent: okSent.length, read: read.length, failed: auto.length - okSent.length,
+      reminders: reminders.length, confirmed: stats.confirmed, change: change.length,
+      noAnswer: [...remindedIds].filter((id) => !answered.has(id)).length,
+      aiReplies: out.filter((m) => m.by_ai).length, aiBooked: stats.aiBooked, handoffs: stats.handoffs,
+      incoming: stats.messages.filter((m) => m.direction === 'in').length,
+      byKind,
+    }
+  }, [stats])
 
-  const sections = [
-    {
-      icon: CalendarClock,
-      title: 'Recordatorio de las citas de mañana',
-      hint: 'Con WhatsApp conectado, salen solos (con botones de confirmar). Aquí ves si ya se han enviado.',
-      items: data.tomorrow.map((a) => ({
-        ...apptItem('reminder', a),
-        text: `Hola ${(a.client?.full_name || '').split(' ')[0]}, te recordamos tu cita de ${a.service?.name || 'tratamiento'} en ${s.center.name} mañana a las ${fmtTime(a.starts_at)}. ¿Nos confirmas que vienes?`,
-        confirmed: Boolean(a.client_confirmed_at),
-      })),
-    },
-    {
-      icon: ClipboardList,
-      title: 'Indicaciones antes del tratamiento (citas de mañana)',
-      hint: 'Solo tratamientos con indicaciones previas (Ajustes → Tratamientos).',
-      items: data.tomorrow.filter((a) => a.service?.pre_instructions).map((a) => apptItem('pre', a, { indicaciones: a.service.pre_instructions })),
-    },
-    {
-      icon: Sparkles,
-      title: 'Indicaciones después del tratamiento (realizadas hoy)',
-      items: data.doneToday.filter((a) => a.service?.post_instructions).map((a) => apptItem('post', a, { indicaciones: a.service.post_instructions })),
-    },
-    {
-      icon: HeartHandshake,
-      title: `Seguimiento (visitas de hace ${s.crmSettings.followup_days} días)`,
-      items: data.followUp.map((a) => apptItem('followup', a)),
-    },
-    {
-      icon: Cake,
-      title: 'Cumpleaños de hoy',
-      items: data.birthdays.map((c) => ({
-        key: `birthday:${c.id}`, kind: 'birthday', clientId: c.id, name: c.full_name, phone: c.phone, detail: '',
-        text: fillTemplate(tpl('birthday')?.body, varsFor({ client: c, center: s.center })),
-      })),
-    },
-    {
-      icon: UserRoundX,
-      title: `Reactivación (sin venir más de ${s.crmSettings.inactive_days} días y sin cita)`,
-      hint: 'Solo clientas que han aceptado recibir promociones.',
-      items: data.inactive.slice(0, 30).map((c) => ({
-        key: `reactivation:${c.id}`, kind: 'reactivation', clientId: c.id, name: c.full_name, phone: c.phone,
-        detail: `Última visita ${fmtDate(c.last_visit_at)}`,
-        text: fillTemplate(tpl('reactivation')?.body, varsFor({ client: c, center: s.center })),
-      })),
-    },
-  ]
-
-  async function sendManual(item) {
-    window.open(waLink(item.phone, item.text), '_blank', 'noopener')
+  async function toggleAuto(key, value) {
     try {
-      await logManualMessage({ clientId: item.clientId, appointmentId: item.appointmentId, kind: item.kind, body: item.text, phone: item.phone })
-      setSent((prev) => new Set(prev).add(item.key))
+      await saveRow('centers', { id: s.center.id, wa_auto: { ...(s.center.wa_auto || {}), [key]: value } })
+      await s.reload()
     } catch (e) { setError(friendlyError(e)) }
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <ErrorBox error={error} />
-      {sections.map((sec) => (
-        <section key={sec.title} className="card p-5">
-          <h2 className="flex items-center gap-2.5 font-semibold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent"><sec.icon size={15} /></span>{sec.title}<span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-muted">{sec.items.length}</span></h2>
-          {sec.hint && <p className="mb-2 text-xs text-muted">{sec.hint}</p>}
-          {sec.items.length === 0 ? <p className="mt-2 text-sm text-muted">Nada pendiente.</p> : (
-            <ul className="mt-2 divide-y divide-line">
-              {sec.items.map((it) => {
-                const done = sent.has(it.key) || it.auto
-                return (
-                  <li key={it.key} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <Link to={`/clientas/${it.clientId}`} className="font-semibold hover:underline">{it.name}</Link>
-                      {it.detail && <span className="text-muted"> · {it.detail}</span>}
-                      {it.confirmed && <span className="ml-2 text-xs font-semibold text-emerald-700">Ha confirmado</span>}
-                      <p className="mt-1 whitespace-pre-line text-muted">{it.text}</p>
-                    </div>
-                    {!it.phone ? <span className="text-[13px] text-muted">Sin teléfono</span> : done ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700"><CheckCheck size={14} />Enviado</span>
-                    ) : (
-                      <button className="btn-ghost" onClick={() => sendManual(it)}><Send size={15} />Enviar por WhatsApp</button>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-      ))}
+      {!connected && (
+        <p className="rounded-[12px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <b>El WhatsApp de esta clínica todavía no está conectado.</b> Cuando lo conectemos, todo lo de aquí sale solo: no hay que enviar nada a mano.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Cómo va WhatsApp</h2>
+        <div className="flex rounded-[10px] border border-line bg-white p-0.5">
+          {PERIODS.map(([key, label]) => (
+            <button key={key} onClick={() => setPeriod(key)} className={`h-8 rounded-[8px] px-3 text-sm ${period === key ? 'bg-night font-medium text-white' : 'text-muted'}`}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      {!k ? <Spinner /> : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi icon={Send} label="Mensajes enviados solos" value={k.sent} note={k.failed ? `${k.failed} con error` : 'sin errores'} warn={k.failed > 0} />
+            <Kpi icon={CheckCheck} label="Leídos" value={pct(k.read, k.sent)} note={`${k.read} de ${k.sent}`} />
+            <Kpi icon={BellRing} label="Citas confirmadas por la clienta" value={k.confirmed} note={`de ${k.reminders} recordatorios`} />
+            <Kpi icon={CalendarClock} label="Piden cambiar o cancelar" value={k.change} note={`${k.noAnswer} sin responder`} />
+            <Kpi icon={Bot} label="Respuestas de la IA" value={k.aiReplies} note={`${k.incoming} mensajes recibidos`} />
+            <Kpi icon={Sparkles} label="Citas reservadas por la IA" value={k.aiBooked} note="por WhatsApp" />
+            <Kpi icon={HeartHandshake} label="Pasadas a recepción" value={k.handoffs} note="lo que la IA no debe contestar" />
+            <Kpi icon={MessageCircle} label="Tasa de confirmación" value={pct(k.confirmed, k.reminders)} note="confirmadas / recordatorios" />
+          </div>
+
+          <section className="card p-5">
+            <h3 className="font-semibold">Por tipo de mensaje</h3>
+            {Object.keys(k.byKind).length === 0 ? <p className="mt-2 text-sm text-muted">Todavía no se ha enviado nada en este periodo.</p> : (
+              <ul className="mt-3 space-y-3">
+                {Object.entries(k.byKind).sort((a, b) => b[1].sent - a[1].sent).map(([kind, x]) => {
+                  const max = Math.max(...Object.values(k.byKind).map((v) => v.sent), 1)
+                  return (
+                    <li key={kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 text-sm sm:grid-cols-[200px_minmax(0,1fr)_150px]">
+                      <span className="font-medium">{KIND_LABEL[kind] || kind}</span>
+                      <span className="order-3 col-span-2 h-2 overflow-hidden rounded-full bg-subtle sm:order-none sm:col-span-1"><span className="block h-full rounded-full bg-gradient-to-r from-sand to-accent" style={{ width: `${(x.sent / max) * 100}%` }} /></span>
+                      <span className="tabular text-right text-muted"><b className="text-ink">{x.sent}</b> · {pct(x.read, x.sent)} leídos{x.failed ? <span className="text-red-600"> · {x.failed} error</span> : ''}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+
+      <section className="card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-semibold">Recordatorios de las próximas 48 h</h3>
+            <p className="mt-0.5 text-[13px] text-muted">Salen solos 24 h antes de la cita (6 h antes si se reservó con menos de 24 h). Si se reservó con menos de 6 h, no se envía: ya le llegó la confirmación.</p>
+          </div>
+        </div>
+        {!upcoming ? <Spinner /> : upcoming.length === 0 ? <p className="mt-3 text-sm text-muted">No hay citas en las próximas 48 h.</p> : (
+          <ul className="mt-3 divide-y divide-line">
+            {upcoming.map((a) => {
+              const st = reminderState(a, connected)
+              return (
+                <li key={a.id} className="flex items-center gap-3 py-3 text-sm">
+                  <span className="tabular w-[52px] shrink-0 text-center"><b className="block">{fmtTime(a.starts_at)}</b><span className="text-[11px] text-muted">{fmtDate(a.starts_at).slice(0, 5)}</span></span>
+                  <span className="min-w-0 flex-1">
+                    <Link to={`/clientas/${a.client?.id}`} className="block truncate font-medium hover:underline">{a.client?.full_name}</Link>
+                    <span className="block truncate text-[13px] text-muted">{a.service?.name || 'Sin tratamiento'}</span>
+                  </span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium ${st.cls}`}>{st.text}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="card p-5">
+        <h3 className="font-semibold">Envíos automáticos</h3>
+        <p className="mt-0.5 text-[13px] text-muted">Además del recordatorio y la confirmación, que salen siempre. Con plantillas aprobadas por Meta y solo a quien lo ha aceptado.</p>
+        <ul className="mt-3 divide-y divide-line">
+          {AUTO.map(([key, title, hint]) => {
+            const on = (s.center?.wa_auto || {})[key] ?? key !== 'reactivation'
+            return (
+              <li key={key} className="flex items-center justify-between gap-4 py-3">
+                <span className="min-w-0"><b className="block text-sm">{title}</b><span className="text-[13px] text-muted">{hint}</span></span>
+                <button type="button" role="switch" aria-checked={on} disabled={!isAdmin} onClick={() => toggleAuto(key, !on)}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-60 ${on ? 'bg-accent' : 'bg-line'}`} aria-label={title}>
+                  <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-6' : 'left-1'}`} />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
     </div>
   )
 }
 
-// ── Conversaciones ──────────────────────────
+function Kpi({ icon: Icon, label, value, note, warn }) {
+  return (
+    <div className="card p-4">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[13px] leading-snug text-muted">{label}</span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent"><Icon size={15} /></span>
+      </div>
+      <p className="tabular mt-2 text-[26px] leading-none font-semibold">{value}</p>
+      {note && <p className={`mt-1.5 text-[12px] ${warn ? 'text-red-600' : 'text-muted'}`}>{note}</p>}
+    </div>
+  )
+}
+
+/** Estado del recordatorio de una cita, en palabras */
+function reminderState(a, connected) {
+  const reply = [...a.messages].reverse().find((m) => m.direction === 'in')
+  const rem = [...a.messages].reverse().find((m) => m.kind === 'reminder' && m.direction === 'out')
+  if (a.status === 'cancelled') return { text: 'Cancelada', cls: 'bg-red-50 text-red-700' }
+  if (a.client_confirmed_at) return { text: 'Ha confirmado', cls: 'bg-emerald-50 text-emerald-700' }
+  if (reply && /cambi/i.test(reply.body || '')) return { text: 'Pide cambiarla', cls: 'bg-amber-50 text-amber-800' }
+  if (rem?.status === 'failed') return { text: 'Error al enviar', cls: 'bg-red-50 text-red-700' }
+  if (rem) return { text: rem.status === 'read' ? 'Leído, sin responder' : 'Enviado', cls: 'bg-sky-50 text-sky-800' }
+  if (!a.client?.phone) return { text: 'Sin teléfono', cls: 'bg-subtle text-muted' }
+  if (!a.client?.whatsapp_opt_in) return { text: 'No quiere WhatsApp', cls: 'bg-subtle text-muted' }
+  const at = reminderAt(a)
+  if (!at) return { text: 'Reservada hace poco: sin recordatorio', cls: 'bg-subtle text-muted' }
+  if (!connected) return { text: 'Saldrá al conectar WhatsApp', cls: 'bg-subtle text-muted' }
+  return { text: at <= new Date() ? 'Sale en unos minutos' : `Sale ${fmtDate(at).slice(0, 5)} a las ${fmtTime(at)}`, cls: 'bg-subtle text-ink' }
+}
+
 function InboxTab() {
   const settings = useSettings()
   const aiOn = Boolean(settings.center?.ai_enabled)

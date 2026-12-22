@@ -352,6 +352,51 @@ Tarjetas regalo: se compran en la clínica, desde 30 €.`
     await conv(phone, null)
   }
 
+  // Historial de WhatsApp automático (últimos 30 días y próximas 24 h), para ver las cifras
+  await db.exec(`select setseed(0.42)`)
+  await db.exec(`update public.centers set wa_phone_id = 'prueba-' || slug`)
+  // Recordatorios: 24 h antes de cada cita con WhatsApp, leídos casi todos
+  await db.exec(`
+    with r as (
+      select a.*, c.phone, c.full_name, s.name as sname, x.name as cname, random() as p
+        from public.appointments a join public.clients c on c.id = a.client_id join public.services s on s.id = a.service_id
+        join public.centers x on x.id = a.center_id
+       where c.whatsapp_opt_in and c.phone is not null and a.starts_at - interval '24 hours' < now()
+         and a.starts_at > now() - interval '30 days' and a.status <> 'cancelled')
+    insert into public.messages (center_id, client_id, appointment_id, direction, kind, phone, body, status, created_at)
+    select center_id, client_id, id, 'out', 'reminder', phone,
+           'Hola ' || split_part(full_name, ' ', 1) || ', te recordamos tu cita de ' || sname || ' en ' || cname || ' mañana a las ' || to_char(starts_at at time zone 'Europe/Madrid', 'HH24:MI') || '.',
+           case when p < 0.03 then 'failed' when p < 0.85 then 'read' else 'delivered' end, starts_at - interval '24 hours'
+      from r`)
+  await db.exec(`update public.messages set error = 'El número no tiene WhatsApp' where status = 'failed'`)
+  await db.exec(`update public.appointments a set reminder_sent_at = m.created_at from public.messages m where m.appointment_id = a.id and m.kind = 'reminder' and m.status <> 'failed'`)
+  // Respuestas a los botones: la mayoría confirma
+  await db.exec(`
+    with r as (select m.*, random() as p from public.messages m where m.kind = 'reminder' and m.status = 'read')
+    insert into public.messages (center_id, client_id, appointment_id, direction, kind, phone, body, status, created_at)
+    select center_id, client_id, appointment_id, 'in', 'reply', phone,
+           case when p < 0.07 then 'Cambiar la cita' when p < 0.1 then 'Cancelar' else 'Confirmo' end, 'received', created_at + (p * interval '3 hours')
+      from r where p < 0.78`)
+  await db.exec(`update public.appointments a set client_confirmed_at = m.created_at from public.messages m where m.appointment_id = a.id and m.kind = 'reply' and m.body = 'Confirmo'`)
+  // Indicaciones antes y cuidados después
+  await db.exec(`
+    insert into public.messages (center_id, client_id, appointment_id, direction, kind, phone, body, status, created_at)
+    select a.center_id, a.client_id, a.id, 'out', 'pre', c.phone, 'Para tu cita de ' || s.name || ': ' || s.pre_instructions,
+           case when random() < 0.8 then 'read' else 'delivered' end, a.starts_at - interval '22 hours'
+      from public.appointments a join public.clients c on c.id = a.client_id join public.services s on s.id = a.service_id
+     where s.pre_instructions is not null and c.whatsapp_opt_in and a.starts_at > now() - interval '30 days' and a.starts_at < now() + interval '20 hours' and a.status <> 'cancelled'`)
+  await db.exec(`
+    insert into public.messages (center_id, client_id, appointment_id, direction, kind, phone, body, status, created_at)
+    select a.center_id, a.client_id, a.id, 'out', 'post', c.phone, 'Gracias por venir. Para tu ' || s.name || ': ' || s.post_instructions,
+           case when random() < 0.75 then 'read' else 'delivered' end, a.ends_at + interval '30 minutes'
+      from public.appointments a join public.clients c on c.id = a.client_id join public.services s on s.id = a.service_id
+     where s.post_instructions is not null and c.whatsapp_opt_in and a.status = 'completed' and a.ends_at > now() - interval '30 days'`)
+  // Algún cumpleaños y seguimiento
+  await db.exec(`
+    insert into public.messages (center_id, client_id, direction, kind, phone, body, status, created_at)
+    select center_id, id, 'out', 'birthday', phone, '¡Feliz cumpleaños, ' || split_part(full_name, ' ', 1) || '!', 'read', now() - (random() * interval '25 days')
+      from public.clients where marketing_opt_in and phone is not null order by random() limit 6`)
+
   // Caja de ayer cerrada en las dos clínicas
   for (const c of ['seg', 'vel']) {
     const y = addDays(today, -1)

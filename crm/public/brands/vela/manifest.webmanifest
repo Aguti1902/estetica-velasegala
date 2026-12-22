@@ -1,0 +1,66 @@
+{
+  "name": "CRM · Clíniques Vela-Segalà",
+  "short_name": "Vela CRM",
+  "description": "Agenda, clientas, caja y WhatsApp de la clínica.",
+  "lang": "es",
+  "dir": "ltr",
+  "id": "/?app=vela",
+  "start_url": "/inicio?app=vela",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1f1814",
+  "theme_color": "#1f1814",
+  "icons": [
+    {
+      "src": "/brands/vela/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brands/vela/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brands/vela/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Agenda",
+      "url": "/agenda",
+      "icons": [
+        {
+          "src": "/brands/vela/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Nueva cita",
+      "url": "/agenda?nueva=1",
+      "icons": [
+        {
+          "src": "/brands/vela/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Clientas",
+      "url": "/clientas",
+      "icons": [
+        {
+          "src": "/brands/vela/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}
