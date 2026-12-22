@@ -67,6 +67,13 @@ export async function staffFromRequest(req) {
 
 export const enc = encodeURIComponent
 
+/** La base de datos con la clave de servicio, en forma de objeto (se puede cambiar por otra en pruebas) */
+export const serviceDb = {
+  select: (t, q) => select(t, q),
+  insert: (t, r) => insert(t, r),
+  update: (t, f, p) => update(t, f, p),
+}
+
 /** ¿Esta persona trabaja en esta clínica? (gerencia: en todas) */
 export async function staffWorksIn(staff, centerId) {
   if (!staff || !centerId) return false

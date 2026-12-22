@@ -1,6 +1,7 @@
 // Comprobar huecos y reservar: lo comparten la reserva web y la IA de WhatsApp
 import { freeSlots, pickRoom } from './availability.js'
 import { activeRooms, busyBetween, dayBounds } from './publicBooking.js'
+import { serviceDb } from './db.js'
 
 export const tzOf = (center) => center?.timezone || 'Europe/Madrid'
 
@@ -8,9 +9,9 @@ export const tzOf = (center) => center?.timezone || 'Europe/Madrid'
 export const dateKeyIn = (date, tz = 'Europe/Madrid') => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(date))
 
 /** Huecos libres de un día. ignoreAppointmentId: la cita que se está cambiando no se cuenta como ocupada */
-export async function slotsForDay(center, service, dateKey, { ignoreAppointmentId = null, now = new Date(), rules = center.booking_rules } = {}) {
+export async function slotsForDay(center, service, dateKey, { ignoreAppointmentId = null, now = new Date(), rules = center.booking_rules, db = serviceDb } = {}) {
   const { from, to } = dayBounds(dateKey)
-  const [roomIds, all] = await Promise.all([activeRooms(center.id), busyBetween(center.id, from, to)])
+  const [roomIds, all] = await Promise.all([activeRooms(center.id, db), busyBetween(center.id, from, to, db)])
   const busy = ignoreAppointmentId ? all.filter((b) => b.id !== ignoreAppointmentId) : all
   const slots = freeSlots({
     date: dateKey, openingHours: center.opening_hours, duration: service.duration_min, roomIds,

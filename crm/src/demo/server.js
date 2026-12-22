@@ -207,13 +207,27 @@ export async function demoApi(path, body, token) {
     return { status: 200, body: { ok: true } }
   }
 
-  if (path === '/api/assistant') {
-    return { status: 503, body: { error: 'En la versión de prueba el asistente no está conectado: necesita la clave de Anthropic, que irá en Vercel cuando lo pongamos en marcha.' } }
+  if (path === '/api/assistant' || path === '/api/ai/test') {
+    const { demoCallModel, demoUserDb } = await import('./ai.js')
+    const center = (await db.query('select * from public.centers where id = $1', [body?.centerId])).rows[0]
+    if (!center || !worksIn(center.id)) return { status: 404, body: { error: 'Clínica no encontrada' } }
+    const userDb = demoUserDb(token)
+    try {
+      if (path === '/api/assistant') {
+        const { runCrmAssistant } = await import('../../api/_lib/assistant.js')
+        const history = (body?.messages || []).slice(-24)
+        return { status: 200, body: await runCrmAssistant({ db: userDb, center, staff: me, history, callModel: demoCallModel('assistant') }) }
+      }
+      if (me.role !== 'admin') return { status: 403, body: { error: 'Solo administración puede probar la IA' } }
+      const { runAssistant } = await import('../../api/_lib/ai.js')
+      const history = (body?.messages || []).slice(-30).map((m) => ({ direction: m.direction === 'out' ? 'out' : 'in', body: String(m.body || '') }))
+      const out = await runAssistant({ center, phone: null, client: null, history, dryRun: true, db: userDb, callModel: demoCallModel('whatsapp') })
+      return { status: 200, body: { reply: out.reply, handoff: out.handoff, actions: out.actions } }
+    } catch (err) {
+      return { status: 502, body: { error: err.message } }
+    }
   }
 
-  if (path === '/api/ai/test') {
-    return { status: 503, body: { error: 'En la versión de prueba la IA no está conectada: necesita la clave de Anthropic, que irá en Vercel cuando lo pongamos en marcha. Las conversaciones de ejemplo de Mensajes enseñan cómo contesta.' } }
-  }
   return { status: 404, body: { error: 'Esta función no está en la versión de prueba' } }
 }
 

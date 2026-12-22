@@ -1,7 +1,7 @@
 // IA de WhatsApp: una asistente (Claude, de Anthropic) que contesta el WhatsApp oficial de cada clínica.
 // Solo sabe lo que le da la clínica (tratamientos, precios, horarios e información extra) y solo
 // puede tocar las citas de la clienta que escribe. Lo médico, las quejas y lo que no sepa lo pasa a recepción.
-import { enc, insert, select, update } from './db.js'
+import { enc, serviceDb } from './db.js'
 import { dateKeyIn, freeRoomAt, isOverlapError, slotsForDay, tzOf } from './booking.js'
 import { zonedTime } from './availability.js'
 
@@ -144,7 +144,8 @@ export const TOOLS = [
 ]
 
 /** Ejecuta las herramientas. Todo queda limitado a la clínica y al teléfono de quien escribe. */
-export function makeTools({ center, phone, services, dryRun = false, now = () => new Date(), state }) {
+export function makeTools({ center, phone, services, dryRun = false, now = () => new Date(), state, db = serviceDb }) {
+  const { select, insert, update } = db
   const tz = tzOf(center)
   const byId = new Map(services.map((s) => [s.id, s]))
   const bookable = (id) => { const s = byId.get(id); return s && s.online_booking ? s : null }
@@ -171,7 +172,7 @@ export function makeTools({ center, phone, services, dryRun = false, now = () =>
       const out = []
       for (let i = 0; i < n; i++) {
         const key = dateKeyIn(new Date(zonedTime(first, 12 * 60, tz).getTime() + i * 86400e3), tz)
-        const { slots } = await slotsForDay(center, s, key, { now: now() })
+        const { slots } = await slotsForDay(center, s, key, { now: now(), db })
         const filtered = slots.filter((d) => {
           const h = Number(fmtTime(d, tz).slice(0, 2))
           return franja === 'mañana' ? h < 14 : franja === 'tarde' ? h >= 14 : true
@@ -193,7 +194,7 @@ export function makeTools({ center, phone, services, dryRun = false, now = () =>
         if (name.split(' ').length < 2 || name.length > 120) return { error: 'Falta su nombre y apellidos.' }
         if (acepta_privacidad !== true) return { error: 'Falta que acepte la política de privacidad.' }
       }
-      const roomId = await freeRoomAt(center, s, start, { now: now() })
+      const roomId = await freeRoomAt(center, s, start, { now: now(), db })
       if (!roomId) return { error: 'Esa hora ya no está libre. Busca otra con buscar_huecos.' }
       if (dryRun) return { ok: true, simulada: true, cita: `${s.name}, ${fmtWhen(start, tz)}`, nota: 'Prueba: no se ha guardado nada.' }
 
@@ -236,7 +237,7 @@ export function makeTools({ center, phone, services, dryRun = false, now = () =>
       if (!a.service?.online_booking) return { error: 'Esa cita no se puede cambiar por aquí: pásala a recepción.' }
       const start = parseStart(nuevo_inicio)
       if (!start) return { error: 'Hora no válida: usa un valor de buscar_huecos.' }
-      const roomId = await freeRoomAt(center, a.service, start, { ignoreAppointmentId: a.id, now: now() })
+      const roomId = await freeRoomAt(center, a.service, start, { ignoreAppointmentId: a.id, now: now(), db })
       if (!roomId) return { error: 'Esa hora no está libre. Busca otra con buscar_huecos.' }
       const before = fmtWhen(new Date(a.starts_at), tz)
       if (dryRun) return { ok: true, simulada: true, antes: before, ahora: fmtWhen(start, tz) }
@@ -316,10 +317,10 @@ export async function callClaude({ system, messages, tools, maxTokens = 1024, mo
  * Contesta a la clienta.
  * @returns {{ reply: string, handoff: object|null, actions: string[], client: object|null }}
  */
-export async function runAssistant({ center, phone, client = null, history, dryRun = false, now = () => new Date(), callModel = callClaude }) {
-  const services = await select('services', `center_id=eq.${enc(center.id)}&active=is.true&order=area,category,name&select=id,name,area,category,duration_min,price,online_booking,online_description,pre_instructions,post_instructions,machine_id`)
+export async function runAssistant({ center, phone, client = null, history, dryRun = false, now = () => new Date(), callModel = callClaude, db = serviceDb }) {
+  const services = await db.select('services', `center_id=eq.${enc(center.id)}&active=is.true&order=area,category,name&select=id,name,area,category,duration_min,price,online_booking,online_description,pre_instructions,post_instructions,machine_id`)
   const state = { client, actions: [], handoff: null }
-  const tools = makeTools({ center, phone, services, dryRun, now, state })
+  const tools = makeTools({ center, phone, services, dryRun, now, state, db })
   const { messages, earlier } = toModelMessages(history)
   if (!messages.length) return { reply: '', handoff: null, actions: [], client }
 

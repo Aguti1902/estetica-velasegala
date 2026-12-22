@@ -1,5 +1,5 @@
 // Piezas comunes de la reserva online (las usan las webs de las clínicas, sin iniciar sesión)
-import { enc, select } from './db.js'
+import { enc, select, serviceDb } from './db.js'
 
 /** Orígenes que pueden llamar: la web de cada clínica y los de PUBLIC_BOOKING_ORIGINS */
 export function allowedOrigin(origin, center) {
@@ -39,11 +39,11 @@ export async function loadBookableCenter(slug) {
 }
 
 /** Citas y bloqueos de la clínica entre dos instantes */
-export async function busyBetween(centerId, from, to) {
+export async function busyBetween(centerId, from, to, db = serviceDb) {
   const range = `starts_at=lt.${enc(to.toISOString())}&ends_at=gt.${enc(from.toISOString())}`
   const [appts, blocks] = await Promise.all([
-    select('appointments', `center_id=eq.${enc(centerId)}&status=not.in.(cancelled,no_show)&${range}&select=id,starts_at,ends_at,room_id,machine_id`),
-    select('time_blocks', `center_id=eq.${enc(centerId)}&${range}&select=starts_at,ends_at,room_id,machine_id,staff_id`),
+    db.select('appointments', `center_id=eq.${enc(centerId)}&status=not.in.(cancelled,no_show)&${range}&select=id,starts_at,ends_at,room_id,machine_id`),
+    db.select('time_blocks', `center_id=eq.${enc(centerId)}&${range}&select=starts_at,ends_at,room_id,machine_id,staff_id`),
   ])
   return [
     ...appts.map((a) => ({ id: a.id, start: a.starts_at, end: a.ends_at, room_id: a.room_id, machine_id: a.machine_id })),
@@ -54,8 +54,8 @@ export async function busyBetween(centerId, from, to) {
   ]
 }
 
-export async function activeRooms(centerId) {
-  const rows = await select('rooms', `center_id=eq.${enc(centerId)}&active=is.true&select=id&order=sort_order,name`)
+export async function activeRooms(centerId, db = serviceDb) {
+  const rows = await db.select('rooms', `center_id=eq.${enc(centerId)}&active=is.true&select=id&order=sort_order,name`)
   return rows.map((r) => r.id)
 }
 

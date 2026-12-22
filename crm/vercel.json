@@ -43,6 +43,9 @@
     },
     "api/assistant.js": {
       "maxDuration": 60
+    },
+    "api/demo-ai.js": {
+      "maxDuration": 60
     }
   }
 }

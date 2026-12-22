@@ -124,7 +124,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
       const out = []
       for (let i = 0; i < Math.min(14, Math.max(1, Number(dias) || 5)); i++) {
         const key = addDays(first, i)
-        const { slots } = await slotsForDay(center, s, key, { now: now(), rules: staffRules(center) })
+        const { slots } = await slotsForDay(center, s, key, { now: now(), rules: staffRules(center), db })
         if (slots.length) out.push({ dia: fmtDay(slots[0], tz), horas: slots.slice(0, 16).map((d) => ({ hora: fmtTime(d, tz), inicio: d.toISOString() })) })
       }
       return { tratamiento: s.name, duracion_min: s.duration_min, huecos: out }
@@ -149,7 +149,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
       if (!s) return { error: 'Tratamiento no encontrado' }
       const start = new Date(input.inicio)
       if (Number.isNaN(start.getTime())) return { error: 'Hora no válida' }
-      const roomId = await freeRoomAt(center, s, start, { now: now(), rules: staffRules(center) })
+      const roomId = await freeRoomAt(center, s, start, { now: now(), rules: staffRules(center), db })
       if (!roomId) return { error: 'Esa hora no está libre. Busca otra con buscar_huecos.' }
       try {
         const [a] = await db.insert('appointments', {
@@ -174,7 +174,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
       if (!a || !['pending', 'confirmed'].includes(a.status)) return { error: 'No encuentro esa cita pendiente en esta clínica' }
       const start = new Date(input.nuevo_inicio)
       if (Number.isNaN(start.getTime())) return { error: 'Hora no válida' }
-      const roomId = await freeRoomAt(center, a.service, start, { ignoreAppointmentId: a.id, now: now(), rules: staffRules(center) })
+      const roomId = await freeRoomAt(center, a.service, start, { ignoreAppointmentId: a.id, now: now(), rules: staffRules(center), db })
       if (!roomId) return { error: 'Esa hora no está libre. Busca otra con buscar_huecos.' }
       try {
         await db.update('appointments', `id=eq.${enc(a.id)}`, { starts_at: start.toISOString(), ends_at: new Date(start.getTime() + a.service.duration_min * 60000).toISOString(), room_id: roomId, reminder_sent_at: null })
