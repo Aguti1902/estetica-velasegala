@@ -433,6 +433,24 @@ Tarjetas regalo: se compran en la clínica, desde 30 €.`
     await db.query('select set_config($1, $2, false)', ['request.jwt.claim.sub', manager])
   }
 
+  // Presupuestos: uno pendiente a plazos y uno aceptado y firmado en cada clínica
+  for (const c of ['seg', 'vel']) {
+    const k = clinics[c]
+    const pick2 = (re) => k.services.find((s) => re.test(s.name))
+    const line = (s, qty = 1, dto = 0) => ({ kind: s.area, service_id: s.id, name: s.name, category: s.category, qty, unit_price: Number(s.price), discount_pct: dto, total: Math.round(qty * Number(s.price) * (1 - dto / 100) * 100) / 100 })
+    const a = [line(pick2(/toxina/i)), line(pick2(/mesoterapia/i), 3, 10)]
+    const b = [line(pick2(/láser piernas/i), 6, 15)]
+    const sum = (ls) => Math.round(ls.reduce((t, l) => t + l.total, 0) * 100) / 100
+    const third = Math.round(sum(a) / 3 * 100) / 100
+    const due = (m) => { const d = new Date(now); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10) }
+    await db.query(`insert into public.quotes (center_id, client_id, title, lines, total, installments, valid_until, notes, created_at)
+      values ($1,$2,'Plan de rejuvenecimiento facial',$3,$4,$5,$6,'Incluye revisión gratuita a los 15 días de la toxina.', now() - interval '3 days')`,
+    [k.center, k.clients[1], JSON.stringify(a), sum(a), JSON.stringify([0, 1, 2].map((m) => ({ due: due(m), amount: m < 2 ? third : Math.round((sum(a) - third * 2) * 100) / 100 }))), due(1)])
+    await db.query(`insert into public.quotes (center_id, client_id, title, lines, total, valid_until, status, accepted_at, accepted_name, signature, created_at)
+      values ($1,$2,'Bono láser piernas a medida',$3,$4,$5,'aceptado', now() - interval '1 day', (select full_name from public.clients where id = $2), $6, now() - interval '6 days')`,
+    [k.center, k.clients[2], JSON.stringify(b), sum(b), due(1), DEMO_SIGNATURE])
+  }
+
   // Facturación: una empresa de ejemplo por clínica y las facturas de lo vendido, por orden de fecha
   for (const [c, name, nif, city] of [['seg', 'Clíniques Segalà, S.L. (datos de ejemplo)', 'B65543217', 'Viladecans'], ['vel', 'Clíniques Vela-Segalà, S.L. (datos de ejemplo)', 'B66123456', 'Sant Celoni']]) {
     const e = await one(`insert into public.billing_entities (legal_name, nif, address, postal_code, city, province, auto_invoice, invoice_note)

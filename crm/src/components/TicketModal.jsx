@@ -10,10 +10,10 @@ import { friendlyError } from '../lib/errors'
 import { fmtMoney } from '../lib/format'
 import { waLink } from '../lib/messages'
 import { useSettings } from '../lib/settings'
-import { AREAS, amountInput, giftCardMessage, lineTotal, paymentsError, paymentsPayload, ticketSummary } from '../lib/tickets'
+import { AREAS, amountInput, giftCardMessage, lineTotal, newLineKey, paymentsError, paymentsPayload, productItems, serviceItems, ticketSummary } from '../lib/tickets'
+import { supabase } from '../lib/supabase'
 
-let seq = 0
-const key = () => `l${++seq}`
+const key = newLineKey
 
 /**
  * Ticket de la ficha: se añaden tratamientos de Medicina estética, de Estética,
@@ -22,10 +22,10 @@ const key = () => `l${++seq}`
  *  · appointment: si se cobra una cita, la trae ya puesta
  *  · startWith: 'tarjeta_regalo' para abrir directamente con una tarjeta regalo
  */
-export default function TicketModal({ client: initialClient, appointment, startWith, onClose, onSaved, onUseBono }) {
+export default function TicketModal({ client: initialClient, appointment, startWith, presetLines, quoteId, onClose, onSaved, onUseBono }) {
   const s = useSettings()
   const [client, setClient] = useState(initialClient || appointment?.client || null)
-  const [lines, setLines] = useState(() => initialLines(s, appointment, startWith))
+  const [lines, setLines] = useState(() => (presetLines?.length ? presetLines.map((l) => ({ ...l, key: key() })) : initialLines(s, appointment, startWith)))
   const [notes, setNotes] = useState('')
   const [payRows, setPayRows] = useState([{ method: 'tarjeta', amount: '', touched: false }])
   const [later, setLater] = useState(false)
@@ -83,6 +83,7 @@ export default function TicketModal({ client: initialClient, appointment, startW
       if (appointment && markDone && appointment.status !== 'completed') {
         try { await setAppointmentStatus(appointment.id, 'completed') } catch { /* el ticket ya está guardado */ }
       }
+      if (quoteId) { try { await supabase.rpc('quote_to_ticket', { p_quote: quoteId, p_ticket: id }) } catch { /* el ticket ya está guardado */ } }
       onSaved?.(id)
       setSaved(await loadTicket(id))
     } catch (err) { setError(friendlyError(err)) }
@@ -185,20 +186,8 @@ function initialLines(s, appointment, startWith) {
   }]
 }
 
-const serviceItems = (s, area) =>
-  s.activeServices.filter((x) => (x.area || 'estetica') === area).map((x) => ({
-    id: x.id, group: x.category, name: x.name, price: x.price,
-    line: { kind: area, service_id: x.id, name: x.name, category: x.category, unit_price: x.price ?? 0 },
-  }))
-
-const productItems = (s) =>
-  (s.products || []).filter((p) => p.active && p.for_sale).map((p) => ({
-    id: p.id, group: p.category, name: p.name, price: p.sale_price, extra: `stock ${Number(p.stock)}`, low: Number(p.stock) <= 0,
-    line: { kind: 'producto', product_id: p.id, name: p.name, category: p.category, unit_price: p.sale_price ?? 0 },
-  }))
-
 /** Desplegable con buscador, agrupado por categoría */
-function AddMenu({ kind, items, onPick, empty }) {
+export function AddMenu({ kind, items, onPick, empty }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const ref = useRef(null)
@@ -272,7 +261,7 @@ function AddMenu({ kind, items, onPick, empty }) {
   )
 }
 
-function LineRow({ line: l, onChange, onRemove }) {
+export function LineRow({ line: l, onChange, onRemove, noStaff = false }) {
   const s = useSettings()
   const isService = l.kind === 'medicina' || l.kind === 'estetica'
   const total = lineTotal(l)
@@ -310,7 +299,7 @@ function LineRow({ line: l, onChange, onRemove }) {
         <button type="button" className="rounded-lg p-1.5 text-muted hover:bg-red-50 hover:text-red-600" onClick={onRemove} aria-label="Quitar"><Trash2 size={15} /></button>
       </div>
 
-      {isService && staff.length > 0 && (
+      {isService && !noStaff && staff.length > 0 && (
         <div className="mt-2 pl-5.5">
           <select className="input h-8 w-auto py-0 text-[13px]" value={l.staff_id || ''} onChange={(e) => onChange({ staff_id: e.target.value })} aria-label="Quién lo ha hecho">
             <option value="">¿Quién lo ha hecho?</option>

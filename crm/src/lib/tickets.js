@@ -91,3 +91,21 @@ export const giftCardMessage = (card, place) =>
   `${card.beneficiary_name ? `Hola ${card.beneficiary_name}, ` : 'Hola, '}te han regalado una tarjeta de ${fmtMoney(card.initial_amount)} para ${place}.`
   + `\n\nCódigo: ${card.code}` + (card.expires_at ? `\nVálida hasta el ${fmtDate(card.expires_at)}.` : '')
   + (card.message ? `\n\n«${card.message}»` : '') + '\n\nPara reservar, contesta a este mensaje.'
+
+
+let seq = 0
+/** Clave única para las líneas de un ticket o presupuesto en pantalla */
+export const newLineKey = () => `l${++seq}`
+
+// Lo que se puede añadir a un ticket o a un presupuesto
+export const serviceItems = (s, area) =>
+  s.activeServices.filter((x) => (x.area || 'estetica') === area).map((x) => ({
+    id: x.id, group: x.category, name: x.name, price: x.price,
+    line: { kind: area, service_id: x.id, name: x.name, category: x.category, unit_price: x.price ?? 0 },
+  }))
+
+export const productItems = (s) =>
+  (s.products || []).filter((p) => p.active && p.for_sale).map((p) => ({
+    id: p.id, group: p.category, name: p.name, price: p.sale_price, extra: `stock ${Number(p.stock)}`, low: Number(p.stock) <= 0,
+    line: { kind: 'producto', product_id: p.id, name: p.name, category: p.category, unit_price: p.sale_price ?? 0 },
+  }))

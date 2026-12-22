@@ -41,7 +41,7 @@ export const ASSISTANT_TOOLS = [
       dia: { type: 'string', description: 'Agenda: AAAA-MM-DD' },
       vista: { type: 'string', enum: ['lista', 'cabinas'], description: 'Agenda: en lista o por cabinas' },
       clienta_id: { type: 'string', description: 'Ficha de clienta' },
-      pestana: { type: 'string', description: 'Ficha de clienta: tickets, notas, resumen, expediente, salud, consentimientos, bonos, pagos, whatsapp. WhatsApp: hoy, bandeja, campana, plantillas. Ajustes: centers, rooms, machines, services, staff, categories, packages, consentimientos, facturacion, ai, general' },
+      pestana: { type: 'string', description: 'Ficha de clienta: tickets, notas, resumen, expediente, salud, presupuestos, consentimientos, bonos, pagos, whatsapp. WhatsApp: hoy, bandeja, campana, plantillas. Ajustes: centers, rooms, machines, services, staff, categories, packages, consentimientos, facturacion, ai, general' },
     }, ['pantalla']),
   },
   {
