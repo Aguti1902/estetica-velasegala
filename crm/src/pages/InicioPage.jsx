@@ -12,6 +12,7 @@ import { friendlyError } from '../lib/errors'
 import { addMinutes, fmtDate, fmtMoney, fmtTime, startOfDay } from '../lib/format'
 import { isBirthday } from '../lib/messages'
 import { Avatar, ErrorBox, Kpi, Spinner, StatusBadge } from '../components/ui'
+import { DayOpportunities } from '../components/Suggestions'
 
 export default function InicioPage() {
   const s = useSettings()
@@ -103,7 +104,8 @@ export default function InicioPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <section className="card self-start overflow-hidden">
+        <div className="space-y-6 self-start">
+        <section className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="flex items-center gap-2 text-[15px] font-semibold"><CalendarClock size={16} className="text-muted" />Lo que queda de hoy</h2>
             <Link to="/agenda" className="flex items-center gap-1 text-[13px] font-medium text-accent hover:underline">Agenda<ArrowUpRight size={14} /></Link>
@@ -130,6 +132,8 @@ export default function InicioPage() {
             </ul>
           )}
         </section>
+        <DayOpportunities />
+        </div>
 
         <div className="space-y-3">
           <Panel icon={Cake} tone="rose" title="Cumpleaños de hoy" to="/mensajes" items={data.birthdays.map((c) => ({ id: c.id, text: c.full_name, link: `/clientas/${c.id}` }))} empty="Nadie cumple años hoy." />

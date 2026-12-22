@@ -343,6 +343,9 @@ export async function handleRpc(tx, fn, args) {
   if (!sig) throw new RestError(404, `La función ${fn} no existe`, 'PGRST202')
   const typed = Object.keys(args || {}).map((k, i) => {
     const t = sig.types[sig.names.indexOf(k)]
+    // Una lista para un argumento de tipo array (uuid[], text[]…) va como array de PostgreSQL, igual que en PostgREST
+    const v = args[k]
+    if (t.endsWith('[]') && Array.isArray(v)) params[i] = `{${v.map((x) => `"${String(x).replace(/(["\\])/g, '\\$1')}"`).join(',')}}`
     return `${q(k)} => $${i + 1}::${t}`
   })
   const call = `public.${q(fn)}(${typed.join(', ') || named.join(', ')})`

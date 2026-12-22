@@ -1,6 +1,7 @@
 import { ChevronDown, Copy, Gift, MessageCircle, Minus, PenLine, Plus, Printer, Search, Ticket, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ClientPicker from './ClientPicker'
+import { TicketSuggestions } from './Suggestions'
 import PaymentRows from './PaymentRows'
 import { usePrint } from './Printable'
 import TicketReceipt, { GiftCardFace } from './TicketReceipt'
@@ -132,6 +133,7 @@ export default function TicketModal({ client: initialClient, appointment, startW
               </ul>
             )}
           </div>
+          {client?.id && <div className="mt-4"><TicketSuggestions clientId={client.id} serviceIds={lines.map((l) => l.service_id)} onAdd={add} /></div>}
 
           <Field label="Anotaciones del ticket" className="mt-4" hint="Quedan guardadas en la ficha junto al ticket.">
             <textarea className="input min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej.: 1 ml en labios, revisión en 15 días. Le ha gustado mucho la higiene." />
