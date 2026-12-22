@@ -336,7 +336,7 @@ export async function handleRpc(tx, fn, args) {
   })
   // Para que PostgreSQL sepa el tipo de cada argumento, lo toma de la propia función
   const sig = (await tx.query(`
-    select p.proargnames as names, array(select format_type(t, null) from unnest(p.proargtypes) t) as types, format_type(p.prorettype, null) as ret
+    select p.proargnames as names, array(select format_type(t, null) from unnest(p.proargtypes) t) as types, format_type(p.prorettype, null) as ret, p.proretset as many
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname = $1 and p.proargnames @> $2::text[]
      order by p.pronargs limit 1`, [fn, `{${Object.keys(args || {}).join(',')}}`])).rows[0]
@@ -345,7 +345,10 @@ export async function handleRpc(tx, fn, args) {
     const t = sig.types[sig.names.indexOf(k)]
     return `${q(k)} => $${i + 1}::${t}`
   })
-  const res = await tx.query(`select ${sig.ret === 'void' ? '' : 'to_json('}public.${q(fn)}(${typed.join(', ') || named.join(', ')})${sig.ret === 'void' ? '' : ')'} as r`, params)
+  const call = `public.${q(fn)}(${typed.join(', ') || named.join(', ')})`
+  // Las funciones que devuelven varias filas (setof / table) dan una lista, como en PostgREST
+  if (sig.many) return { status: 200, body: (await tx.query(`select coalesce(json_agg(x), '[]'::json) as r from ${call} x`, params)).rows[0].r }
+  const res = await tx.query(`select ${sig.ret === 'void' ? '' : 'to_json('}${call}${sig.ret === 'void' ? '' : ')'} as r`, params)
   return { status: 200, body: sig.ret === 'void' ? null : res.rows[0]?.r ?? null }
 }
 

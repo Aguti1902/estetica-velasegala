@@ -16,6 +16,7 @@ import m8 from '../../supabase/migrations/0008_ia_whatsapp.sql?raw'
 import m9 from '../../supabase/migrations/0009_todo_reservable.sql?raw'
 import m10 from '../../supabase/migrations/0010_envios_automaticos.sql?raw'
 import m11 from '../../supabase/migrations/0011_facturacion.sql?raw'
+import m12 from '../../supabase/migrations/0012_consentimientos.sql?raw'
 import { errorResponse, handleRest, handleRpc, loadMeta } from './postgrest'
 import { seedDemo } from './seed'
 
@@ -37,7 +38,7 @@ async function open() {
     await db.exec('begin')
     try {
       await db.exec(stubs)
-      for (const sql of [m1, m3, m4, m5, m6, m7, m8, m9, m10, m11]) await db.exec(sql)
+      for (const sql of [m1, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12]) await db.exec(sql)
       await db.exec(`create table public.demo_meta (version int not null, seeded_at timestamptz not null default now()); revoke all on public.demo_meta from anon, authenticated;`)
       await seedDemo(db)
       await db.query('insert into public.demo_meta (version) values ($1)', [SCHEMA_VERSION])

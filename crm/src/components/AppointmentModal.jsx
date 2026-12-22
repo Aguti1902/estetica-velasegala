@@ -1,8 +1,10 @@
-import { CheckCheck, CheckCircle2, CircleX, FileText, UserX, Wallet } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { CheckCheck, CheckCircle2, CircleX, FileSignature, FileText, UserX, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Field, Modal, StatusBadge, ErrorBox } from './ui'
 import ClientPicker from './ClientPicker'
+import { SignConsentModal } from './Consents'
+import { missingConsents } from '../lib/consents'
 import { useSettings } from '../lib/settings'
 import { useAuth } from '../lib/auth'
 import { saveAppointment, setAppointmentStatus } from '../lib/data'
@@ -43,6 +45,16 @@ export default function AppointmentModal({ initial, onClose, onSaved, onCharge, 
   const [cancelReason, setCancelReason] = useState('')
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  // Consentimientos que le faltan a la clienta para este tratamiento
+  const [missing, setMissing] = useState([])
+  const [signing, setSigning] = useState(false)
+  const [consentVersion, setConsentVersion] = useState(0)
+  useEffect(() => {
+    let off = false
+    missingConsents(client?.id, form.service_id).then((r) => !off && setMissing(r)).catch(() => !off && setMissing([]))
+    return () => { off = true }
+  }, [client?.id, form.service_id, consentVersion])
 
   const professionals = useMemo(() => s.activeStaff.filter((p) => p.role !== 'recepcion' || p.id === form.staff_id), [s.activeStaff, form.staff_id])
 
@@ -157,6 +169,17 @@ export default function AppointmentModal({ initial, onClose, onSaved, onCharge, 
             <button type="button" className="btn-ghost" onClick={() => setCancelling(false)}>No cancelar</button>
           </div>
         </div>
+      )}
+
+      {missing.length > 0 && client && initial?.status !== 'cancelled' && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span className="flex items-center gap-2"><FileSignature size={16} />Falta firmar: {missing.map((m) => m.title).join(', ')}</span>
+          <button type="button" className="btn-ghost h-8" onClick={() => setSigning(true)}>Firmar ahora</button>
+        </div>
+      )}
+      {signing && client && (
+        <SignConsentModal client={client} templateIds={missing.map((m) => m.template_id)} appointmentId={initial?.id || null}
+          onClose={() => setSigning(false)} onDone={(all) => { setConsentVersion((v) => v + 1); if (all) setSigning(false) }} />
       )}
 
       <form id="appt-form" onSubmit={save} className="grid gap-4 sm:grid-cols-2">

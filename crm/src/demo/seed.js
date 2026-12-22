@@ -1,3 +1,4 @@
+import { DEMO_SIGNATURE } from './signature.js'
 /**
  * Datos de ejemplo de las dos clínicas para la versión de prueba.
  * Todo es inventado salvo los nombres y datos públicos de las clínicas.
@@ -405,6 +406,33 @@ Tarjetas regalo: se compran en la clínica, desde 30 €.`
       select $1, $2::date, coalesce(jsonb_object_agg(method, t), '{}'), coalesce(sum(t) filter (where method = 'efectivo'), 0), coalesce(sum(t) filter (where method = 'efectivo'), 0), 'Todo cuadra', $3
         from (select method, sum(amount) t from public.payments where center_id = $1 and (paid_at at time zone 'Europe/Madrid')::date = $2::date group by method) x`, [clinics[c].center, y, c === 'seg' ? S.nati : S.anna])
   }
+  // Consentimientos: plantillas de ejemplo y algunos ya firmados
+  const CONSENTS = [
+    ['Consentimiento para tratamiento con toxina botulínica', /toxina/i],
+    ['Consentimiento para rellenos con ácido hialurónico', /hialur|relleno|labios/i],
+    ['Consentimiento para depilación láser', /láser|laser/i],
+    ['Consentimiento para peeling químico', /peeling/i],
+    ['Protección de datos y uso de imágenes', null],
+  ]
+  for (const c of ['seg', 'vel']) {
+    const k = clinics[c]
+    const tpl = {}
+    for (const [title, re] of CONSENTS) {
+      const svc = re ? k.services.filter((s) => re.test(s.name)).map((s) => s.id) : []
+      const body = re
+        ? `Yo, {clienta}, declaro que he sido informada de forma clara sobre ${title.replace('Consentimiento para ', '').replace('tratamiento con ', 'el tratamiento con ')}: en qué consiste, sus beneficios, sus riesgos y efectos secundarios más frecuentes (enrojecimiento, inflamación, hematomas o molestias leves y pasajeras), las alternativas y los cuidados que debo seguir después.\n\nHe podido hacer todas las preguntas que he querido y he informado de mis alergias, medicación y enfermedades. Entiendo que el resultado puede variar de una persona a otra.\n\nDoy mi consentimiento para que se me realice el tratamiento y sé que puedo revocarlo en cualquier momento antes de hacerlo.\n\n(Texto de ejemplo: la clínica lo revisa y lo adapta con su dirección médica.)`
+        : 'Yo, {clienta}, autorizo a la clínica a tratar mis datos para gestionar mis citas, mi historial y la facturación, y a guardar fotos de antes y después en mi expediente, que solo verá el equipo clínico. No se usarán con fines publicitarios sin mi permiso expreso.\n\nPuedo ejercer mis derechos de acceso, rectificación y supresión escribiendo a la clínica.\n\n(Texto de ejemplo: la clínica lo revisa con su asesoría.)'
+      tpl[title] = (await one('insert into public.consent_templates (center_id, title, body, service_ids) values ($1,$2,$3,$4) returning id', [k.center, title, body, svc])).id
+    }
+    const med = appts.filter((a) => a.c === c && a.status === 'completed' && /toxina|hialur|labios/i.test(a.service.name)).slice(0, 5)
+    for (const a of med) {
+      const t = tpl[/toxina/i.test(a.service.name) ? CONSENTS[0][0] : CONSENTS[1][0]]
+      await db.query('select set_config($1, $2, false)', ['request.jwt.claim.sub', c === 'seg' ? S.leti : S.marta])
+      await db.query(`select public.sign_consent($1, $2, $3, (select full_name from public.clients where id = $1), $4)`, [a.client, t, DEMO_SIGNATURE, a.id])
+    }
+    await db.query('select set_config($1, $2, false)', ['request.jwt.claim.sub', manager])
+  }
+
   // Facturación: una empresa de ejemplo por clínica y las facturas de lo vendido, por orden de fecha
   for (const [c, name, nif, city] of [['seg', 'Clíniques Segalà, S.L. (datos de ejemplo)', 'B65543217', 'Viladecans'], ['vel', 'Clíniques Vela-Segalà, S.L. (datos de ejemplo)', 'B66123456', 'Sant Celoni']]) {
     const e = await one(`insert into public.billing_entities (legal_name, nif, address, postal_code, city, province, auto_invoice, invoice_note)

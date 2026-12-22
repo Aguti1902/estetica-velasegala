@@ -1,8 +1,9 @@
-import { CalendarClock, CalendarPlus, CalendarX2, CheckCircle2, ChevronLeft, Euro, FilePlus2, HeartPulse, History, Images, Mail, MessageCircle, Phone, Plus, Receipt, ReceiptText, StickyNote, Ticket, UserRound } from 'lucide-react'
+import { FileSignature, CalendarClock, CalendarPlus, CalendarX2, CheckCircle2, ChevronLeft, Euro, FilePlus2, HeartPulse, History, Images, Mail, MessageCircle, Phone, Plus, Receipt, ReceiptText, StickyNote, Ticket, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useUrlTab } from '../lib/urlTab'
 import InvoiceModal from '../components/InvoiceModal'
+import { ConsentsTab } from '../components/Consents'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import {
@@ -63,6 +64,7 @@ export default function ClientDetailPage() {
     ['notas', 'Anotaciones', StickyNote],
     ['resumen', 'Datos y citas', UserRound],
     ...(canSeeHealth ? [['expediente', 'Expediente y fotos', Images], ['salud', 'Salud', HeartPulse]] : []),
+    ['consentimientos', 'Consentimientos', FileSignature],
     ['bonos', 'Bonos', Ticket],
     ['pagos', 'Pagos', Receipt],
     ['whatsapp', 'WhatsApp', MessageCircle],
@@ -126,6 +128,7 @@ export default function ClientDetailPage() {
       )}
       {tab === 'expediente' && canSeeHealth && <RecordsTab client={client} onNew={() => setRecording({ clientId: client.id })} onOpen={(r) => setRecording({ record: r })} version={version} />}
       {tab === 'salud' && canSeeHealth && <HealthForm clientId={client.id} />}
+      {tab === 'consentimientos' && <ConsentsTab client={client} />}
       {tab === 'bonos' && <PackagesTab client={client} version={version} onChanged={reload} />}
       {tab === 'pagos' && <PaymentsTab clientId={client.id} version={version} />}
       {tab === 'whatsapp' && <MessagesTab clientId={client.id} />}

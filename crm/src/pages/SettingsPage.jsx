@@ -1,4 +1,4 @@
-import { Bot, Landmark, Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
+import { Bot, FileSignature, Landmark, Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useUrlTab } from '../lib/urlTab'
@@ -12,6 +12,7 @@ import { WEEKDAYS, formatDayHours, parseDayHours } from '../lib/hours'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Tabs } from '../components/ui'
 import WaText from '../components/WaText'
 import BillingTab from '../components/BillingSettings'
+import ConsentSettings from '../components/ConsentSettings'
 
 const TABS = [
   ['centers', 'Clínica', Building2],
@@ -21,6 +22,7 @@ const TABS = [
   ['staff', 'Equipo', Users],
   ['categories', 'Categorías', Tags],
   ['packages', 'Bonos', Ticket],
+  ['consentimientos', 'Consentimientos', FileSignature],
   ['facturacion', 'Facturación', Landmark],
   ['ai', 'IA de WhatsApp', Bot],
   ['general', 'General', SlidersHorizontal],
@@ -44,6 +46,7 @@ export default function SettingsPage() {
       {tab === 'staff' && <StaffTab onEdit={setEditing} />}
       {tab === 'categories' && <CategoriesTab onEdit={setEditing} />}
       {tab === 'packages' && <PackagesTab onEdit={setEditing} />}
+      {tab === 'consentimientos' && <ConsentSettings />}
       {tab === 'facturacion' && <BillingTab />}
       {tab === 'ai' && <AiTab />}
       {tab === 'general' && <GeneralTab />}
