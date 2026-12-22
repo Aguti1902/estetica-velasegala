@@ -100,7 +100,7 @@ export default function Layout({ children }) {
         className="mx-3 mb-3 flex items-center gap-2 rounded-[9px] border border-sand/30 bg-sand/10 px-3 py-2 text-left text-sm text-[#e6d3b8] transition hover:border-sand/60 hover:text-white"
       >
         <Sparkles size={15} />
-        <span className="flex-1">Asistente</span>
+        <span className="flex-1">Alba · asistente</span>
         <kbd className="rounded border border-sand/30 px-1.5 font-mono text-[11px]">⌘J</kbd>
       </button>
 
@@ -158,7 +158,7 @@ export default function Layout({ children }) {
         <button onClick={() => setOpenFor(location.pathname)} aria-label="Abrir menú" className="rounded-lg p-1.5 hover:bg-white/10"><Menu size={20} /></button>
         <BrandMark height={20} />
         <span className="flex gap-1">
-          <button onClick={() => setAssistant(true)} aria-label="Asistente" className="rounded-lg p-1.5 text-sand hover:bg-white/10"><Sparkles size={20} /></button>
+          <button onClick={() => setAssistant(true)} aria-label="Alba, asistente" className="rounded-lg p-1.5 text-sand hover:bg-white/10"><Sparkles size={20} /></button>
           <button onClick={() => setPalette(true)} aria-label="Buscar" className="rounded-lg p-1.5 hover:bg-white/10"><Search size={20} /></button>
         </span>
       </header>

@@ -8,7 +8,7 @@ function demoCode() {
   let code = ''
   try { code = localStorage.getItem(CODE_KEY) || '' } catch { /* nada */ }
   if (!code) {
-    code = (window.prompt('Para probar la IA en la versión de prueba, escribe el código de prueba que te ha dado Alejandro:') || '').trim()
+    code = (window.prompt('Para probar a Alba (la IA) en la versión de prueba, escribe el código que te ha dado Alejandro:') || '').trim()
     if (!code) throw new Error('Sin el código de prueba no se puede usar la IA.')
     try { localStorage.setItem(CODE_KEY, code) } catch { /* nada */ }
   }

@@ -39,7 +39,7 @@ export function clinicBrief(center, services) {
     s.pre_instructions ? `  Antes: ${s.pre_instructions}` : null,
     s.post_instructions ? `  Después: ${s.post_instructions}` : null,
   ].filter(Boolean).join('\n')).join('\n')
-  return `Eres la asistente de WhatsApp de ${brand}, la clínica de medicina estética y estética de ${center.name}.
+  return `Te llamas Alba y eres la asistente de WhatsApp de ${brand}, la clínica de medicina estética y estética de ${center.name}. Eres una asistente virtual (inteligencia artificial): si te preguntan si eres una persona, dilo con naturalidad.
 
 # La clínica
 Nombre: ${brand} (${center.name})
