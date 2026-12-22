@@ -84,6 +84,31 @@ test('crea una cita en un hueco libre y no en uno ocupado', async () => {
   assert.equal(tables.appointments.length, 2)
   assert.equal(tables.appointments[1].center_id, CV)
   assert.match(state.actions[0], /Laura Pérez/)
+  assert.equal(state.navigate, `/agenda?dia=${day}`) // y enseña la agenda de ese día
+})
+
+test('abre pantallas del CRM, pero no fichas de otra clínica', async () => {
+  const { t, state } = tools()
+  await t.abrir_pantalla({ pantalla: 'agenda', dia: '2027-01-15', vista: 'lista' })
+  assert.equal(state.navigate, '/agenda?dia=2027-01-15&vista=lista')
+  await t.abrir_pantalla({ pantalla: 'ficha_clienta', clienta_id: K1, pestana: 'bonos' })
+  assert.equal(state.navigate, `/clientas/${K1}?tab=bonos`)
+  await t.abrir_pantalla({ pantalla: 'whatsapp', pestana: 'bandeja' })
+  assert.equal(state.navigate, '/mensajes?tab=bandeja')
+  const other = await t.abrir_pantalla({ pantalla: 'ficha_clienta', clienta_id: K3 })
+  assert.ok(other.error)
+  assert.equal(state.navigate, '/mensajes?tab=bandeja')
+})
+
+test('en modo conversación responde corto y sabe qué pantalla tienes abierta', async () => {
+  const r = await runCrmAssistant({ db, center: CENTER, staff: STAFF, voice: true, screen: `/clientas/${K1}?tab=notas`, history: [{ role: 'user', content: 'llévame a la agenda de mañana' }], callModel: async (req) => {
+    assert.match(req.system[1].text, /conversación hablada/)
+    assert.match(req.system[1].text, new RegExp(`clienta_id ${K1}`))
+    assert.ok(req.maxTokens <= 700)
+    return req.messages.length === 1 ? tool('abrir_pantalla', { pantalla: 'agenda', dia: '2027-01-16' }) : say('Ahí la tienes.')
+  } })
+  assert.equal(r.navigate, '/agenda?dia=2027-01-16')
+  assert.equal(r.reply, 'Ahí la tienes.')
 })
 
 test('cancela y marca «no vino»', async () => {

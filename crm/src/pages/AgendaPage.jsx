@@ -83,6 +83,19 @@ export default function AgendaPage() {
     if (params.get('nueva')) setParams({}, { replace: true })
   }, [params, setParams])
 
+  // Alba abre la agenda en un día o una vista concretos (?dia=AAAA-MM-DD&vista=lista|cabinas)
+  const asked = `${params.get('dia') || ''}|${params.get('vista') || ''}`
+  const [seenAsk, setSeenAsk] = useState('|')
+  if (asked !== seenAsk) {
+    setSeenAsk(asked)
+    const [dia, vista] = asked.split('|')
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dia) && dia !== toDateKey(day)) { setLoading(true); setDay(startOfDay(new Date(`${dia}T12:00`))) }
+    if (vista === 'lista' || vista === 'cabinas') setMode(vista)
+  }
+  useEffect(() => {
+    if (params.get('dia') || params.get('vista')) setParams({}, { replace: true })
+  }, [params, setParams])
+
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60000)
     return () => clearInterval(t)

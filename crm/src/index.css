@@ -105,3 +105,6 @@ h1, h2, h3, .font-display { letter-spacing: -0.02em; }
 }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 .safe-top { padding-top: env(safe-area-inset-top); }
+
+/* Barras de Alba hablando */
+@keyframes alba-bar { 0%, 100% { height: 4px } 50% { height: 16px } }

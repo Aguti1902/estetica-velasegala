@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BarChart3, Boxes, CalendarDays, ChevronsUpDown, Gift, LayoutDashboard, LogOut, Menu, MessageCircle,
-  MoreHorizontal, Percent, Plus, Search, Settings, Sparkles, Users, Wallet, X,
+  AudioLines, MoreHorizontal, Percent, Plus, Search, Settings, Sparkles, Users, Wallet, X,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
@@ -12,6 +12,8 @@ import BrandMark from './BrandMark'
 import { Avatar, ErrorBox, Spinner } from './ui'
 import { DEMO, resetDemoData } from '../lib/supabase'
 import AssistantPanel from './AssistantPanel'
+import VoiceCall from './VoiceCall'
+import { canListen } from '../lib/voice'
 
 const GROUPS = [
   {
@@ -50,6 +52,8 @@ export default function Layout({ children }) {
   const [openFor, setOpenFor] = useState(null) // ruta en la que se abrió el menú móvil
   const [palette, setPalette] = useState(false)
   const [assistant, setAssistant] = useState(false)
+  const [call, setCall] = useState(false)
+  const startCall = () => { setAssistant(false); setOpenFor(null); setCall(true) }
   const open = openFor === location.pathname
 
   useEffect(() => {
@@ -103,6 +107,15 @@ export default function Layout({ children }) {
         <span className="flex-1">Alba · asistente</span>
         <kbd className="rounded border border-sand/30 px-1.5 font-mono text-[11px]">⌘J</kbd>
       </button>
+      {canListen && (
+        <button
+          onClick={startCall}
+          className="mx-3 mb-3 -mt-1.5 flex items-center gap-2 rounded-[9px] px-3 py-1.5 text-left text-sm text-[#e6d3b8] transition hover:bg-sand/10 hover:text-white"
+        >
+          <AudioLines size={15} />
+          <span className="flex-1">Hablar con Alba</span>
+        </button>
+      )}
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
         {GROUPS.map((g) => {
@@ -158,6 +171,7 @@ export default function Layout({ children }) {
         <button onClick={() => setOpenFor(location.pathname)} aria-label="Abrir menú" className="rounded-lg p-1.5 hover:bg-white/10"><Menu size={20} /></button>
         <BrandMark height={20} />
         <span className="flex gap-1">
+          {canListen && <button onClick={startCall} aria-label="Hablar con Alba" className="rounded-lg p-1.5 text-sand hover:bg-white/10"><AudioLines size={20} /></button>}
           <button onClick={() => setAssistant(true)} aria-label="Alba, asistente" className="rounded-lg p-1.5 text-sand hover:bg-white/10"><Sparkles size={20} /></button>
           <button onClick={() => setPalette(true)} aria-label="Buscar" className="rounded-lg p-1.5 hover:bg-white/10"><Search size={20} /></button>
         </span>
@@ -205,7 +219,8 @@ export default function Layout({ children }) {
       </nav>
 
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
-      {assistant && settings.center && <AssistantPanel key={settings.center.id} onClose={() => setAssistant(false)} />}
+      {assistant && settings.center && <AssistantPanel key={settings.center.id} onClose={() => setAssistant(false)} onStartCall={canListen ? startCall : undefined} />}
+      {call && settings.center && <VoiceCall key={settings.center.id} centerId={settings.center.id} onEnd={() => setCall(false)} onOpenChat={() => setAssistant(true)} />}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { Bot, BellRing, CalendarClock, CheckCheck, FileText, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, Send, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useUrlTab } from '../lib/urlTab'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import {
@@ -18,7 +19,7 @@ import { Empty, ErrorBox, Field, Modal, PageHeader, Spinner, Tabs } from '../com
 
 export default function MensajesPage() {
   const { isAdmin } = useAuth()
-  const [tab, setTab] = useState('hoy')
+  const [tab, setTab] = useUrlTab('hoy', ['hoy', 'bandeja', 'campana', 'plantillas'])
   const TABS = [['hoy', 'Resumen', BellRing], ['bandeja', 'Conversaciones', MessagesSquare], ['campana', 'Campañas', Megaphone], ...(isAdmin ? [['plantillas', 'Plantillas', FileText]] : [])]
   return (
     <div>

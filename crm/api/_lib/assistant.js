@@ -34,6 +34,17 @@ export const ASSISTANT_TOOLS = [
   { name: 'anadir_nota', description: 'Añade una anotación a la ficha de una clienta.', input_schema: obj({ clienta_id: { type: 'string' }, texto: { type: 'string' }, fijar: { type: 'boolean' }, confirmado: CONFIRM }, ['clienta_id', 'texto', 'confirmado']) },
   { name: 'cifras', description: 'Cifras de la clínica entre dos fechas: facturación, cobros, citas, clientas nuevas, por tratamiento y profesional, ocupación, etc.', input_schema: obj({ desde: { type: 'string' }, hasta: { type: 'string' } }, ['desde', 'hasta']) },
   {
+    name: 'abrir_pantalla',
+    description: 'Lleva a la persona a una pantalla del CRM para que lo vea mientras habláis: la agenda de un día, la ficha de una clienta (y una pestaña), la caja, WhatsApp, ajustes… Úsala cuando te pidan ir, abrir, enseñar o ver algo, y después de crear o mover una cita (la agenda de ese día).',
+    input_schema: obj({
+      pantalla: { type: 'string', enum: ['inicio', 'agenda', 'clientas', 'ficha_clienta', 'caja', 'tarjetas_regalo', 'whatsapp', 'comisiones', 'inventario', 'informes', 'ajustes', 'actividad'] },
+      dia: { type: 'string', description: 'Agenda: AAAA-MM-DD' },
+      vista: { type: 'string', enum: ['lista', 'cabinas'], description: 'Agenda: en lista o por cabinas' },
+      clienta_id: { type: 'string', description: 'Ficha de clienta' },
+      pestana: { type: 'string', description: 'Ficha de clienta: tickets, notas, resumen, expediente, salud, bonos, pagos, whatsapp. WhatsApp: hoy, bandeja, campana, plantillas. Ajustes: centers, rooms, machines, services, staff, categories, packages, ai, general' },
+    }, ['pantalla']),
+  },
+  {
     name: 'listas',
     description: 'Listas para actuar: cumpleaños (próximos días), clientas inactivas (sin venir X días), bonos que caducan, tarjetas regalo que caducan, stock bajo, tickets con cobro pendiente, lista de espera, conversaciones de WhatsApp que necesitan a recepción.',
     input_schema: obj({ tipo: { type: 'string', enum: ['cumpleanos', 'inactivas', 'bonos_caducan', 'tarjetas_caducan', 'stock_bajo', 'pendiente_cobro', 'lista_espera', 'whatsapp_pendiente'] }, dias: { type: 'integer' } }, ['tipo']),
@@ -57,6 +68,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
     const [a] = await db.select('appointments', `id=eq.${enc(id)}&center_id=eq.${c}&select=id,starts_at,status,notes,client_id,client:clients(full_name),service:services(id,name,duration_min,machine_id)`)
     return a || null
   }
+  const go = (to) => { state.navigate = to }
   const needsYes = (input) => (input.confirmado === true ? null : { error: 'Antes de hacerlo, explica el cambio y pregunta si lo haces. Vuelve a llamar con confirmado=true cuando diga que sí.' })
 
   return {
@@ -161,6 +173,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
         state.changed = true
         state.links.push(link('cita', a.id, `${s.name} · ${fmtWhen(start, tz)}`))
         state.actions.push(`Cita creada: ${cl.full_name}, ${s.name}, ${fmtWhen(start, tz)}`)
+        go(`/agenda?dia=${dateKeyIn(start, tz)}`)
         return { ok: true, cita_id: a.id }
       } catch (err) {
         if (isOverlapError(err)) return { error: 'Choca con otra cita (cabina, máquina o profesional). Busca otra hora.' }
@@ -184,6 +197,7 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
       }
       state.changed = true
       state.links.push(link('cita', a.id, `${a.service.name} · ${fmtWhen(start, tz)}`))
+      go(`/agenda?dia=${dateKeyIn(start, tz)}`)
       state.actions.push(`Cita movida: ${a.client?.full_name}, ${a.service.name}, de ${fmtWhen(a.starts_at, tz)} a ${fmtWhen(start, tz)}`)
       return { ok: true }
     },
@@ -209,6 +223,22 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
       state.links.push(link('clienta', cl.id, cl.full_name))
       state.actions.push(`Nota añadida a ${cl.full_name}`)
       return { ok: true }
+    },
+
+    async abrir_pantalla({ pantalla, dia, vista, clienta_id, pestana }) {
+      const tab = /^[a-z]{2,12}$/.test(String(pestana || '')) ? pestana : null
+      const q = (o) => { const p = new URLSearchParams(Object.entries(o).filter(([, v]) => v)); const t = p.toString(); return t ? `?${t}` : '' }
+      const PATHS = { inicio: '/inicio', clientas: '/clientas', caja: '/caja', tarjetas_regalo: '/tarjetas-regalo', comisiones: '/comisiones', inventario: '/inventario', informes: '/informes', actividad: '/actividad' }
+      if (pantalla === 'agenda') go(`/agenda${q({ dia: isDate(dia) ? dia : today(), vista: ['lista', 'cabinas'].includes(vista) ? vista : null })}`)
+      else if (pantalla === 'ficha_clienta') {
+        const cl = await myClient(clienta_id)
+        if (!cl) return { error: 'No encuentro esa clienta en esta clínica' }
+        go(`/clientas/${cl.id}${q({ tab })}`)
+      } else if (pantalla === 'whatsapp') go(`/mensajes${q({ tab })}`)
+      else if (pantalla === 'ajustes') go(`/ajustes${q({ tab })}`)
+      else if (PATHS[pantalla]) go(PATHS[pantalla])
+      else return { error: 'Pantalla desconocida' }
+      return { ok: true, abierta: state.navigate }
     },
 
     async cifras({ desde, hasta }) {
@@ -262,6 +292,26 @@ export function makeAssistantTools({ db, center, now = () => new Date(), state }
   }
 }
 
+const SCREENS = [
+  [/^\/agenda/, 'la agenda'], [/^\/clientas\/([0-9a-f-]{36})/, 'la ficha de una clienta (clienta_id $1)'], [/^\/clientas/, 'la lista de clientas'],
+  [/^\/caja/, 'la caja'], [/^\/mensajes/, 'WhatsApp'], [/^\/ajustes/, 'los ajustes'], [/^\/informes/, 'los informes'], [/^\/inventario/, 'el inventario'],
+  [/^\/tarjetas-regalo/, 'las tarjetas regalo'], [/^\/comisiones/, 'las comisiones'], [/^\/inicio/, 'el inicio'],
+]
+const describeScreen = (path) => {
+  const p = String(path || '').slice(0, 200)
+  for (const [re, label] of SCREENS) { const m = p.match(re); if (m) return label.replace('$1', m[1] || '') }
+  return null
+}
+
+const VOICE_RULES = `
+# Ahora estáis hablando en voz alta (modo conversación)
+- Es una conversación hablada: contesta como lo diría una recepcionista por teléfono, en una o dos frases cortas. Nada de listas, enlaces, asteriscos ni emojis.
+- Si hay muchos datos, di lo esencial (por ejemplo «tienes 12 citas; la primera, a las 9 con Laura») y pregunta si quiere más.
+- Mientras hablas, enseña en pantalla lo que mencionas con abrir_pantalla (la agenda de ese día, la ficha de la clienta…), sin anunciarlo con detalle.
+- Para confirmar un cambio, pregunta corto: «¿Te la reservo?», «¿La muevo?». Un «sí», «vale», «dale» o «perfecto» es un sí.
+- Las horas dilas como se dicen («a las diez y media»), y los precios en euros sin céntimos si son redondos.
+- Si no entiendes algo (el reconocimiento de voz a veces se equivoca con los nombres), pregunta en vez de adivinar.`
+
 function brief({ center, staff, services, team, rooms, now }) {
   const tz = tzOf(center)
   const brand = center.brand?.name || center.name
@@ -288,21 +338,22 @@ ${rooms.map((r) => r.name).join(', ') || '(ninguna)'}
 - Si una herramienta da error de permisos, explica que con su usuario no se puede y quién podría hacerlo (administración o gerencia).
 - No das consejo médico ni diagnósticos. Los datos de salud solo los usas para avisar de algo relevante para una cita (alergias, contraindicaciones) a quien tenga permiso.
 - No puedes cobrar, hacer tickets, borrar clientas, enviar WhatsApp ni cambiar precios o ajustes: di dónde se hace en el CRM.
-- Si te piden algo que no puedes hacer con tus herramientas, dilo claro y propone cómo hacerlo en el CRM.`
+- Si te piden algo que no puedes hacer con tus herramientas, dilo claro y propone cómo hacerlo en el CRM.
+- Puedes llevar a la persona a cualquier pantalla con abrir_pantalla cuando te lo pida («ábreme la agenda del viernes», «enséñame la ficha de Laura»).`
 }
 
 /**
  * Una vuelta de conversación del asistente.
  * history: [{ role: 'user'|'assistant', content: string }]
  */
-export async function runCrmAssistant({ db, center, staff, history, now = () => new Date(), callModel = callClaude }) {
+export async function runCrmAssistant({ db, center, staff, history, voice = false, screen = null, now = () => new Date(), callModel = callClaude }) {
   const [services, team, rooms] = await Promise.all([
     db.select('services', `center_id=eq.${enc(center.id)}&order=area,name&select=id,name,area,duration_min,price,machine_id,active,online_booking`),
     db.select('staff', 'active=is.true&order=full_name&select=id,full_name,role,staff_centers(center_id)').catch(() => []),
     db.select('rooms', `center_id=eq.${enc(center.id)}&active=is.true&order=sort_order&select=id,name`).catch(() => []),
   ])
   const teamHere = team.filter((p) => !p.staff_centers || p.staff_centers.some((x) => x.center_id === center.id))
-  const state = { services, changed: false, actions: [], links: [] }
+  const state = { services, changed: false, actions: [], links: [], navigate: null }
   const tools = makeAssistantTools({ db, center, now, state })
 
   const messages = []
@@ -317,10 +368,14 @@ export async function runCrmAssistant({ db, center, staff, history, now = () => 
   }
   if (!messages.length || messages[messages.length - 1].role !== 'user') return { reply: '', actions: [], changed: false, links: [] }
 
-  const system = [{ type: 'text', text: brief({ center, staff, services, team: teamHere, rooms, now: now() }) }]
+  const where = describeScreen(screen)
+  const system = [
+    { type: 'text', text: brief({ center, staff, services, team: teamHere, rooms, now: now() }) },
+    ...(voice || where ? [{ type: 'text', text: `${voice ? VOICE_RULES : ''}${where ? `\n\nAhora mismo tiene abierta en pantalla ${where}.` : ''}`.trim() }] : []),
+  ]
   let reply = ''
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const res = await callModel({ system, messages, tools: ASSISTANT_TOOLS, maxTokens: 2048 })
+    const res = await callModel({ system, messages, tools: ASSISTANT_TOOLS, maxTokens: voice ? 700 : 2048 })
     const content = res.content || []
     const text = content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim()
     const uses = content.filter((b) => b.type === 'tool_use')
@@ -339,5 +394,5 @@ export async function runCrmAssistant({ db, center, staff, history, now = () => 
     messages.push({ role: 'user', content: results })
   }
   if (!reply) reply = state.actions.length ? 'Hecho.' : 'No he podido terminarlo. ¿Me lo pides de otra forma?'
-  return { reply, actions: state.actions, changed: state.changed, links: state.links }
+  return { reply, actions: state.actions, changed: state.changed, links: state.links, navigate: state.navigate }
 }

@@ -48,7 +48,7 @@ function Rich({ text, onNavigate }) {
 }
 
 /** El asistente del CRM: se le pregunta o se le pide algo y lo hace con tus permisos */
-export default function AssistantPanel({ onClose }) {
+export default function AssistantPanel({ onClose, onStartCall }) {
   const settings = useSettings()
   const { staff } = useAuth()
   const centerId = settings.center?.id
@@ -145,9 +145,9 @@ export default function AssistantPanel({ onClose }) {
             <div className="space-y-4">
               <p className="text-muted">Hola, {staff?.full_name?.split(' ')[0]}, soy Alba. Puedo buscar clientas y su historial, mirar la agenda y los huecos, crear, mover o cancelar citas, apuntar notas y sacar cifras y listas. Antes de cambiar nada, te lo pregunto.</p>
               {canListen && (
-                <button onClick={toggleHandsFree} className="flex w-full items-center gap-3 rounded-[12px] border border-line p-3 text-left hover:border-accent hover:bg-accent-soft">
+                <button onClick={() => (onStartCall ? onStartCall() : toggleHandsFree())} className="flex w-full items-center gap-3 rounded-[12px] border border-line p-3 text-left hover:border-accent hover:bg-accent-soft">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-night text-sand"><AudioLines size={18} /></span>
-                  <span><b className="block text-sm">Hablar con Alba</b><span className="text-[13px] text-muted">Le hablas, te contesta en voz alta y vuelve a escucharte. Para acabar, quédate en silencio.</span></span>
+                  <span><b className="block text-sm">Hablar con Alba</b><span className="text-[13px] text-muted">Una conversación normal, como por teléfono: le hablas sin pulsar nada, te contesta y va abriendo las pantallas. Puedes cortarla hablando.</span></span>
                 </button>
               )}
               <div className="flex flex-wrap gap-2">

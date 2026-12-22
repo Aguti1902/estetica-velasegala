@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   if (!staff) return res.status(401).json({ error: 'Sesión caducada. Vuelve a entrar.' })
   if (!aiConfigured()) return res.status(503).json({ error: 'Falta conectar la IA (la clave de Anthropic en Vercel).' })
 
-  const { centerId, messages } = req.body || {}
+  const { centerId, messages, voice, screen } = req.body || {}
   if (!centerId || !(await staffWorksIn(staff, centerId))) return res.status(404).json({ error: 'Clínica no encontrada' })
   const history = (Array.isArray(messages) ? messages : []).slice(-24)
     .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 6000) }))
@@ -20,7 +20,7 @@ export default async function handler(req, res) {
 
   const [center] = await select('centers', `id=eq.${enc(centerId)}&select=*`)
   try {
-    const out = await runCrmAssistant({ db: userDb(tokenFromRequest(req)), center, staff, history })
+    const out = await runCrmAssistant({ db: userDb(tokenFromRequest(req)), center, staff, history, voice: voice === true, screen: typeof screen === 'string' ? screen : null })
     return res.status(200).json(out)
   } catch (err) {
     console.error('assistant', err)

@@ -1,6 +1,7 @@
 import { Bot, Building2, DoorOpen, Pencil, Plus, Settings, SlidersHorizontal, Sparkles, Tags, Ticket, Users, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import { useUrlTab } from '../lib/urlTab'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import { deleteRow, saveRow, saveSetting, setServiceProducts, setStaffCenters } from '../lib/data'
@@ -26,7 +27,7 @@ const TABS = [
 export default function SettingsPage() {
   const { isAdmin } = useAuth()
   const s = useSettings()
-  const [tab, setTab] = useState('centers')
+  const [tab, setTab] = useUrlTab('centers', TABS.map((t) => t[0]))
   const [editing, setEditing] = useState(null)
   if (!isAdmin) return <Navigate to="/agenda" replace />
 

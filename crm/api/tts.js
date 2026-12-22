@@ -33,13 +33,15 @@ export default async function handler(req, res) {
   const text = String(req.body?.text || '').trim().slice(0, 1500)
   if (!text) return res.status(400).json({ error: 'Sin texto' })
 
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
+  const model = process.env.ELEVENLABS_MODEL || 'eleven_flash_v2_5'
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
     body: JSON.stringify({
       text,
-      model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2',
+      model_id: model,
       voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.2, use_speaker_boost: true },
+      ...(/flash|turbo/.test(model) ? { language_code: 'es' } : {}),
     }),
   })
   if (!r.ok) {

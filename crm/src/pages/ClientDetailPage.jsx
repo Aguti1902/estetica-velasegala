@@ -1,6 +1,7 @@
 import { CalendarClock, CalendarPlus, CalendarX2, CheckCircle2, ChevronLeft, Euro, FilePlus2, HeartPulse, History, Images, Mail, MessageCircle, Phone, Plus, Receipt, ReceiptText, StickyNote, Ticket, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useUrlTab } from '../lib/urlTab'
 import { useAuth } from '../lib/auth'
 import { useSettings } from '../lib/settings'
 import {
@@ -23,7 +24,7 @@ export default function ClientDetailPage() {
   const { id } = useParams()
   const { canSeeHealth } = useAuth()
   const s = useSettings()
-  const [tab, setTab] = useState('tickets')
+  const [tab, setTab] = useUrlTab('tickets')
   const [client, setClient] = useState(null)
   const [appts, setAppts] = useState([])
   const [tickets, setTickets] = useState([])

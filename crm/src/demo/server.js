@@ -217,7 +217,7 @@ export async function demoApi(path, body, token) {
       if (path === '/api/assistant') {
         const { runCrmAssistant } = await import('../../api/_lib/assistant.js')
         const history = (body?.messages || []).slice(-24)
-        return { status: 200, body: await runCrmAssistant({ db: userDb, center, staff: me, history, callModel: demoCallModel('assistant') }) }
+        return { status: 200, body: await runCrmAssistant({ db: userDb, center, staff: me, history, voice: body?.voice === true, screen: typeof body?.screen === 'string' ? body.screen : null, callModel: demoCallModel('assistant') }) }
       }
       if (me.role !== 'admin') return { status: 403, body: { error: 'Solo administración puede probar la IA' } }
       const { runAssistant } = await import('../../api/_lib/ai.js')
