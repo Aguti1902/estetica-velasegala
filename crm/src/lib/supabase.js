@@ -48,6 +48,17 @@ export async function resetDemoData() {
   window.location.href = '/'
 }
 
+/** Cabeceras para pedir la voz de Alba al servidor (o null si no se puede) */
+export async function ttsHeaders() {
+  if (DEMO) {
+    let code = ''
+    try { code = localStorage.getItem('crm.demoAiCode') || '' } catch { /* nada */ }
+    return code ? { 'x-demo-code': code } : null
+  }
+  const { data } = await supabase.auth.getSession()
+  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : null
+}
+
 /** Llama a una función del servidor del CRM con la sesión de la persona conectada */
 export async function callApi(path, { method = 'POST', body } = {}) {
   const { data } = await supabase.auth.getSession()

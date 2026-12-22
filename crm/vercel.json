@@ -53,6 +53,9 @@
     },
     "api/cron/messages.js": {
       "maxDuration": 300
+    },
+    "api/tts.js": {
+      "maxDuration": 30
     }
   }
 }

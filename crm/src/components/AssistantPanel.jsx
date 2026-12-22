@@ -1,10 +1,12 @@
 import { ArrowUp, AudioLines, Check, Mic, MicOff, RotateCcw, Sparkles, Volume2, VolumeX, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { callApi } from '../lib/supabase'
+import { callApi, ttsHeaders } from '../lib/supabase'
+
+setVoiceAuth(ttsHeaders)
 import { useSettings } from '../lib/settings'
 import { useAuth } from '../lib/auth'
-import { canListen, canSpeak, listen, speak, stopSpeaking, unlockSpeech } from '../lib/voice'
+import { canListen, canSpeak, listen, setVoiceAuth, speak, stopSpeaking, unlockSpeech } from '../lib/voice'
 
 const SUGGESTIONS = [
   '¿Qué tenemos hoy en la agenda?',
