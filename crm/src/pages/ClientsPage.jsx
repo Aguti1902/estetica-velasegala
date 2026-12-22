@@ -1,4 +1,4 @@
-import { Search, UserPlus, Users } from 'lucide-react'
+import { FileUp, Search, UserPlus, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { saveClient, searchClients } from '../lib/data'
@@ -7,6 +7,8 @@ import { SOURCES, fmtDate, normalizePhone } from '../lib/format'
 import { Avatar, Empty, ErrorBox, Field, Modal, PageHeader, Spinner } from '../components/ui'
 import CategoryBadge from '../components/CategoryBadge'
 import { useSettings } from '../lib/settings'
+import { useAuth } from '../lib/auth'
+import ImportClients from '../components/ImportClients'
 
 export default function ClientsPage() {
   const s = useSettings()
@@ -16,13 +18,16 @@ export default function ClientsPage() {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [version, setVersion] = useState(0)
+  const { isAdmin } = useAuth()
 
   useEffect(() => {
     const t = setTimeout(async () => {
       try { setRows(await searchClients(q, { limit: 200, archived })); setError('') } catch (e) { setError(friendlyError(e)) }
     }, 200)
     return () => clearTimeout(t)
-  }, [q, archived])
+  }, [q, archived, version])
 
   return (
     <div>
@@ -30,7 +35,7 @@ export default function ClientsPage() {
         icon={Users}
         title="Clientas"
         subtitle="Busca por nombre, teléfono o email"
-        actions={<button className="btn-primary" onClick={() => setCreating(true)}><UserPlus size={16} />Nueva clienta</button>}
+        actions={<>{isAdmin && <button className="btn-ghost" onClick={() => setImporting(true)}><FileUp size={16} />Importar de Gesden</button>}<button className="btn-primary" onClick={() => setCreating(true)}><UserPlus size={16} />Nueva clienta</button></>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="relative w-full max-w-md"><Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" /><input className="input pl-9" placeholder="Buscar clienta…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
@@ -68,6 +73,7 @@ export default function ClientsPage() {
         </div>
       )}
       {creating && <NewClientModal onClose={() => setCreating(false)} />}
+      {importing && <ImportClients onClose={() => setImporting(false)} onDone={() => setVersion((v) => v + 1)} />}
     </div>
   )
 }
